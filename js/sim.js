@@ -23,7 +23,7 @@ export class Course{
   constructor(o){// {monde, karts:[{p,v,humain}], tours, classe(0-2), mode:'course'|'chrono'|'bataille', rnd}
     Object.assign(this,{monde:o.monde,tours:o.tours||3,mode:o.mode||'course',rnd:o.rnd||Math.random});
     this.cl=VITESSES[o.classe??1];this.t=-4.2;this.dt0=0;this.ev=[];this.pieges=[];this.tirs=[];this.expl=[];this.ordre=[];this.finis=[];this.fin=false;this.id=1;this.der=false;this.duree=180;
-    this.karts=o.karts.map((k,n)=>new Kart(n,k.p,k.v,!!k.humain,this.cl));
+    this.evx=[];this.net=!!o.net;this.karts=o.karts.map((k,n)=>{const q=new Kart(n,k.p,k.v,!!k.humain,this.cl);q.nom=k.nom||PILOTES[k.p].nom;q.loin=!!k.loin;q.hum=!!k.hum||!!k.humain;return q});
     this.moi=this.karts.find(k=>k.humain)||null;
     const N=this.karts.length;
     this.karts.forEach((k,n)=>{k.ia.sk=this.cl.ia+(o.forces?o.forces[n]:-(n/N)*.05);k.ia.perso=(this.rnd()-.5);if(k.humain)k.ia.sk=-.02;
@@ -39,11 +39,11 @@ export class Course{
     this.ordre.forEach((k,i)=>k.rang=i+1);
   }
   pas(dt,ent){
-    this.ev.length=0;const av=this.t;this.t+=dt;const t=this.t;
+    this.ev=this.evx;this.evx=[];const av=this.t;this.t+=dt;const t=this.t;
     for(const c of[-3,-2,-1])if(av<c&&t>=c)this.e('bip',null,{n:-c});
-    if(av<0&&t>=0){this.e('go');for(const k of this.karts){k.t0=0;const pr=k.pre||0;if(k.humain){if(pr>.05&&pr<=1.15){this.turbo(k,k.trait==='depart'?2.6:1.3,'depart')}else if(pr>1.9){k.spin=k.spinT=.9;k.spinK='cale';this.e('cale',k)}}else if(this.rnd()<.45+this.cl.ia*3)this.turbo(k,.9,'depart')}}
+    if(av<0&&t>=0){this.e('go');for(const k of this.karts){k.t0=0;if(k.loin)continue;const pr=k.pre||0;if(k.humain){if(pr>.05&&pr<=1.15){this.turbo(k,k.trait==='depart'?2.6:1.3,'depart')}else if(pr>1.9){k.spin=k.spinT=.9;k.spinK='cale';this.e('cale',k)}}else if(this.rnd()<.45+this.cl.ia*3)this.turbo(k,.9,'depart')}}
     for(const k of this.karts){
-      if(k.mort)continue;
+      if(k.mort)continue;if(k.loin){if(t>=0)this.suit(k,dt);else k.freq=.4;continue}
       let e=k.humain&&!k.fini&&!k.auto?ent:this.pense(k,dt);
       if(t<0){if(k.humain){k.pre=ent.av&&!ent.auto?(k.pre||0)+dt:0;k.freq=ent.av?.6:0}else k.freq=.3+.3*Math.sin(t*9+k.n);continue}
       this.conduire(k,e,dt);
@@ -54,12 +54,13 @@ export class Course{
   }
   turbo(k,d,src){if(k.trait==='turbo')d*=1.35;k.boost=Math.max(k.boost,d);this.e('turbo',k,{src})}
   touche(k,type,par){// renvoie true si touché
+    if(k.loin)return false;
     if(k.inv>0||k.star>0||k.fusee>0||k.chute>0||k.fini&&this.mode!=='bataille'&&k.humain||k.mort)return false;
     if(k.bulle>0){k.bulle=0;k.inv=.6;this.e('pop',k);return false}
     let d={glisse:1.05,choc:1.25,explose:1.7,orage:.8}[type]||1;if(k.trait==='savon')d*=.5;
     k.spin=k.spinT=d;k.spinK=type;k.der=0;k.ch=0;k.boost=0;k.inv=d+1.4;if(type==='explose'){k.vy=9;k.sol=false}if(k.trait==='reprise')k.rep=1;
     if(type!=='orage'&&k.obj&&type==='explose'){k.obj=null;k.nb=0}
-    this.e('touche',k,{type,par});
+    this.e('touche',k,{type,par,eid:this.eid});
     if(this.mode==='bataille'&&type!=='orage'){k.vies--;if(par&&par!==k){par.touches++}if(k.vies<=0){k.mort=this.t;this.e('elimine',k,{par})}}
     return true;
   }
@@ -146,35 +147,54 @@ export class Course{
     if(k.tour>=this.tours){if(!k.fini){k.fini=t;k.der=0;this.finis.push(k);this.classe_();this.e('arrivee',k,{rang:k.rang,tps:t})}}else this.e('tour',k,{n:k.tour+1,tps:d,dernier:k.tour+1===this.tours})}
   terminer(){// temps estimés pour ceux qui roulent encore
     const M=this.monde;this.classe_();let av=Math.max(0,...this.finis.map(k=>k.fini));for(const k of this.ordre)if(!k.fini){const reste=this.tours*M.N-k.prog,tt=this.t+reste*M.pas/(k.vm*.86);k.est=Math.max(tt,av+.2);av=k.est}}
+  // ---- réseau : karts pilotés par un autre appareil
+  code(k){const a=v=>Math.round(v*100)/100;return[k.n,a(k.x),a(k.y),a(k.z),a(k.cap),a(k.m),a(k.v),a(k.dir),k.der,k.niv,a(k.boost),a(k.star),a(k.bulle),a(k.fusee),a(k.mini),a(k.tarte),a(k.inv),a(k.chute),k.vies,k.tour,a(k.vy),k.sol?1:0,a(k.i),k.fig]}
+  decode(a,t){const k=this.karts[a[0]];if(!k||!k.loin)return;if(k.rt!=null&&t<k.rt)return;k.rt=t;const p=k.rec;k.rec={x:a[1],y:a[2],z:a[3],cap:a[4],m:a[5],v:a[6],vy:a[20],sol:a[21],i:a[22],tour:a[19],t,w:p&&t>p.t?borne(ecart(a[4],p.cap)/(t-p.t),-3,3):0};
+    k.dir=a[7];k.der=a[8];k.niv=a[9];k.boost=a[10];k.star=a[11];k.bulle=a[12];k.fusee=a[13];k.mini=a[14];k.tarte=a[15];if(!(k.spin>0))k.inv=a[16];k.chute=a[17];k.vies=a[18];if(a[23]&&!k.fig)k.figT=0;k.fig=a[23]}
+  suit(k,dt){const M=this.monde,r=k.rec;for(const c of['inv','star','bulle','fusee','tarte','boost','mini','spin','chute'])if(k[c]>0)k[c]=Math.max(0,k[c]-dt);
+    k.taille+=((k.mini>0?.5:k.star>0?1.12:1)-k.taille)*Math.min(1,dt*7);if(k.fig)k.figT+=dt;if(!r)return;
+    const g=borne(this.t-r.t,0,.4),am=r.m+r.w*g*.5,x=r.x+Math.sin(am)*r.v*g,z=r.z+Math.cos(am)*r.v*g,L=Math.hypot(x-k.x,z-k.z),q=1-Math.exp(-13*dt);
+    if(L>14){k.x=x;k.z=z;k.y=r.y;k.i=r.i}else{k.x+=Math.sin(am)*r.v*dt;k.z+=Math.cos(am)*r.v*dt;k.x+=(x-k.x)*q;k.z+=(z-k.z)*q}
+    k.cap+=ecart(r.cap+r.w*g,k.cap)*q;k.m+=ecart(am,k.m)*q;k.v+=(r.v-k.v)*q;k.vy=r.vy;k.tour=r.tour;if(M.genre==='piste'&&Math.abs(((k.i-r.i+M.N*1.5)%M.N)-M.N/2)>25)k.i=r.i;
+    M.sol_(k);k.sol=!!r.sol&&k.s!=='vide';if(k.sol)k.y+=(k.gy-k.y)*Math.min(1,dt*22);else{const y=r.y+r.vy*g-(k.fusee>0?0:.5*G*g*g);k.y+=((k.s==='vide'?y:Math.max(y,k.gy))-k.y)*q}
+    if(M.genre==='piste'){let to=k.tour;if(r.i>M.N*.75&&k.i<M.N*.25)to++;else if(r.i<M.N*.25&&k.i>M.N*.75)to--;k.prog=to*M.N+k.i}k.freq=borne(Math.abs(k.v)/38,0,1.3)*.8+.15}
+  distant(m){// évènement reçu d'un autre appareil
+    const k=this.karts[m.n];if(!k||!k.loin)return;const ev=(t,o)=>this.evx.push({...o,t,k});
+    if(m.e==='utilise'){if(k.mort)return;const sv=[k.x,k.z,k.cap,k.v,k.y];[k.x,k.z,k.cap,k.v,k.y]=m.p;this.monde.sol_(k);k.obj=m.o;k.nb=1;const n=this.ev.length;this.utilise(k,m.ar,m);this.evx.push(...this.ev.splice(n));k.obj=null;[k.x,k.z,k.cap,k.v,k.y]=sv;this.monde.sol_(k)}
+    if(m.e==='touche'){k.spin=k.spinT=m.d;k.spinK=m.ty;k.der=0;k.boost=0;const par=m.par==null?null:this.karts[m.par];if(this.mode==='bataille'&&m.ty!=='orage'&&par&&par!==k)par.touches++;if(m.eid){this.tirs=this.tirs.filter(s=>s.id!==m.eid);this.pieges=this.pieges.filter(s=>s.id!==m.eid)}ev('touche',{type:m.ty,par})}
+    if(m.e==='caisse'){const b=this.monde.boites[m.b];if(b){b.t=4;ev('caisse',{b})}}
+    if(m.e==='elimine'&&!k.mort){k.mort=Math.max(.01,this.t);k.vies=0;ev('elimine',{})}
+    if(m.e==='arrivee'&&!k.fini){k.fini=m.tps;k.best=m.best;this.finis.push(k);ev('arrivee',{})}
+    if(m.e==='pop'){k.bulle=0;ev('pop',{})}if(m.e==='pose')ev('pose',{f:m.f});if(m.e==='chute')ev('chute',{})}
   // ---- chocs entre karts
-  chocs(dt){const K=this.karts;for(let a=0;a<K.length;a++)for(let b=a+1;b<K.length;b++){const p=K[a],q=K[b];if(p.mort||q.mort||p.chute>0||q.chute>0)continue;const dx=q.x-p.x,dz=q.z-p.z,R=1.05*(p.taille+q.taille),d2=dx*dx+dz*dz;if(d2>R*R||Math.abs(p.y-q.y)>1.6)continue;
+  chocs(dt){const K=this.karts;for(let a=0;a<K.length;a++)for(let b=a+1;b<K.length;b++){const p=K[a],q=K[b];if(p.mort||q.mort||p.chute>0||q.chute>0||p.loin&&q.loin)continue;const dx=q.x-p.x,dz=q.z-p.z,R=1.05*(p.taille+q.taille),d2=dx*dx+dz*dz;if(d2>R*R||Math.abs(p.y-q.y)>1.6)continue;
       if((p.star>0||p.fusee>0)&&!(q.star>0)&&!(q.fusee>0)){this.touche(q,'choc',p);continue}if((q.star>0||q.fusee>0)&&!(p.star>0)&&!(p.fusee>0)){this.touche(p,'choc',q);continue}
       if(p.mini>0&&!(q.mini>0)&&q.v>10){this.touche(p,'choc',q)}else if(q.mini>0&&!(p.mini>0)&&p.v>10)this.touche(q,'choc',p);
-      const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,ex=R-d,mt=p.masse+q.masse,fp=q.masse/mt,fq=p.masse/mt;p.x-=nx*ex*fp;p.z-=nz*ex*fp;q.x+=nx*ex*fq;q.z+=nz*ex*fq;
-      const rv=(Math.sin(p.m)*p.v-Math.sin(q.m)*q.v)*nx+(Math.cos(p.m)*p.v-Math.cos(q.m)*q.v)*nz;if(rv>0){const j=Math.min(9,rv*.7+2.2);p.kx-=nx*j*fp*1.4;p.kz-=nz*j*fp*1.4;q.kx+=nx*j*fq*1.4;q.kz+=nz*j*fq*1.4;if(!(p.cc>this.t)){this.e('choc',p,{q,f:rv});p.cc=this.t+.3}}}}
+      const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,ex=R-d,mt=p.masse+q.masse,fp=q.masse/mt,fq=p.masse/mt;if(!p.loin){p.x-=nx*ex*fp;p.z-=nz*ex*fp}if(!q.loin){q.x+=nx*ex*fq;q.z+=nz*ex*fq}
+      const rv=(Math.sin(p.m)*p.v-Math.sin(q.m)*q.v)*nx+(Math.cos(p.m)*p.v-Math.cos(q.m)*q.v)*nz;if(rv>0){const j=Math.min(9,rv*.7+2.2);if(!p.loin){p.kx-=nx*j*fp*1.4;p.kz-=nz*j*fp*1.4}if(!q.loin){q.kx+=nx*j*fq*1.4;q.kz+=nz*j*fq*1.4}if(!(p.cc>this.t)){this.e('choc',p,{q,f:rv});p.cc=this.t+.3}}}}
   // ---- objets
   tire(k){let T;if(this.mode==='bataille'){T={...TIRAGE_BATAILLE}}else{const n=this.karts.length;let f=n>1?(k.rang-1)/(n-1):.4;if(k.trait==='chance')f=Math.min(1,f+.2);T={};for(const o in TIRAGE){const[a,b,c]=TIRAGE[o];T[o]=f<.5?a+(b-a)*f*2:b+(c-b)*(f-.5)*2}if(this.t<25){T.orage=0;T.frelon=0;T.baguette=0}if(n===1)return'piment';if(this.tirs.some(s=>s.k==='frelon'))T.frelon=0}
     let s=0;for(const o in T)s+=T[o];let r=this.rnd()*s;for(const o in T){r-=T[o];if(r<=0)return o}return'banane'}
-  utilise(k,ar){const o=k.obj,M=this.monde;const sx=Math.sin(k.cap),sz=Math.cos(k.cap);
-    const arr=ar;if(o==='banane'&&k.humain&&ar)ar=2;const tir=(t,o2)=>this.tirs.push({id:this.id++,k:t,par:k,x:k.x+sx*(arr?-2.4:2.4),z:k.z+sz*(arr?-2.4:2.4),y:k.y+.5,i:k.i,d:k.d,cap:k.cap+(arr?Math.PI:0),t:0,...o2});
-    if(o==='banane'){if(ar===2){tir('lob',{vy:9,v:k.v+14,pose:'banane',cap:k.cap,x:k.x,z:k.z})}else this.pieges.push({id:this.id++,k:'banane',x:k.x-sx*2.3,z:k.z-sz*2.3,y:k.gy>-50?k.gy:k.y,par:k,t:0})}
+  utilise(k,ar,f){const o=k.obj,M=this.monde,idu=f?f.id:k.n*100000+(k.cpt=(k.cpt||0)+1);let cib=null;const vise=q=>cib=f?(f.cib==null?null:this.karts[f.cib]):q;const sx=Math.sin(k.cap),sz=Math.cos(k.cap);
+    const arr=ar;if(o==='banane'&&k.humain&&ar)ar=2;const tir=(t,o2)=>this.tirs.push({id:idu,k:t,par:k,x:k.x+sx*(arr?-2.4:2.4),z:k.z+sz*(arr?-2.4:2.4),y:k.y+.5,i:k.i,d:k.d,cap:k.cap+(arr?Math.PI:0),t:0,...o2});
+    if(o==='banane'){if(ar===2){tir('lob',{vy:9,v:k.v+14,pose:'banane',cap:k.cap,x:k.x,z:k.z})}else this.pieges.push({id:idu,k:'banane',x:k.x-sx*2.3,z:k.z-sz*2.3,y:k.gy>-50?k.gy:k.y,par:k,t:0})}
     if(o==='boule'||o==='boule3')tir('boule',{v:Math.max(34,k.v+16),vie:7,reb:5});
-    if(o==='canard'){tir('canard',{v:arr?30:Math.max(36,k.vm*1.32),vie:arr?6:11,cible:arr?null:this.devant(k)})}
+    if(o==='canard'){tir('canard',{v:arr?30:Math.max(36,k.vm*1.32),vie:arr?6:11,cible:arr?null:vise(this.devant(k))})}
     if(o==='bombe')tir('bombe',{v:arr?6:k.v+17,vy:arr?4:9,vie:2.4});
-    if(o==='frelon'){tir('frelon',{v:58,vie:25,cible:this.ordre.find(q=>!q.fini)||this.ordre[0]})}
+    if(o==='frelon'){tir('frelon',{v:58,vie:25,cible:vise(this.ordre.find(q=>!q.fini)||this.ordre[0])})}
     if(o==='piment'||o==='piment3')this.turbo(k,1.25,'piment');
     if(o==='bulle')k.bulle=11;if(o==='disco'){k.star=7.5;k.spin=0;k.mini=0}
     if(o==='baguette'){k.fusee=3.6+Math.min(1.6,k.rang*.15);k.spin=0;k.mini=0}
     if(o==='orage')for(const q of this.karts)if(q!==k&&!q.mort&&!q.fini){if(this.touche(q,'orage',k)){q.mini=3+4*(1-(q.rang-1)/this.karts.length)}}
-    if(o==='tarte')for(const q of this.karts)if(q!==k&&q.rang<k.rang&&!q.fini&&!(q.star>0)){if(q.bulle>0){q.bulle=0;this.e('pop',q)}else q.tarte=5.5}
-    this.e('utilise',k,{o});k.nb--;if(k.nb<=0){k.obj=null;k.nb=0}}
+    if(o==='tarte')for(const q of this.karts)if(q!==k&&!q.loin&&q.rang<k.rang&&!q.fini&&!(q.star>0)){if(q.bulle>0){q.bulle=0;this.e('pop',q)}else q.tarte=5.5}
+    this.e('utilise',k,{o,ar,id:idu,cib:cib?cib.n:null});k.nb--;if(k.nb<=0){k.obj=null;k.nb=0}}
   devant(k){if(this.mode==='bataille'){let b=null,bd=1e9;for(const q of this.karts)if(q!==k&&!q.mort){const d=Math.hypot(q.x-k.x,q.z-k.z);if(d<bd){bd=d;b=q}}return b}return this.ordre[k.rang-2]||null}
   explose(x,y,z,r,par){this.e('boum',null,{x,y,z,r});for(const q of this.karts)if(Math.hypot(q.x-x,q.z-z)<r&&Math.abs(q.y-y)<4)this.touche(q,'explose',par)}
   objets(dt){const M=this.monde,ar=M.genre==='arene';
     for(const b of M.boites)if(b.t>0)b.t-=dt;
-    for(const p of this.pieges){p.t+=dt;for(const k of this.karts){if(k===p.par&&p.t<.8||k.mort||k.fusee>0)continue;const dx=k.x-p.x,dz=k.z-p.z;if(dx*dx+dz*dz<2.6&&Math.abs(k.y-p.y)<1.4){p.mort=1;if(k.trait==='ecrase'){this.e('ecrase',k);break}this.touche(k,'glisse',p.par);break}}}
+    for(const p of this.pieges){p.t+=dt;for(const k of this.karts){if(k===p.par&&p.t<.8||k.mort||k.fusee>0)continue;const dx=k.x-p.x,dz=k.z-p.z;if(dx*dx+dz*dz<2.6&&Math.abs(k.y-p.y)<1.4){p.mort=1;if(k.trait==='ecrase'){this.e('ecrase',k);break}this.eid=p.id;this.touche(k,'glisse',p.par);this.eid=0;break}}}
     for(const s of this.tirs){s.t+=dt;
-      if(s.k==='lob'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(s.s==='vide'?s.y<-40:s.y<=s.gy){s.mort=1;if(s.s!=='vide')this.pieges.push({id:this.id++,k:'banane',x:s.x,z:s.z,y:s.gy,par:s.par,t:0})}continue}
+      if(s.k==='lob'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(s.s==='vide'?s.y<-40:s.y<=s.gy){s.mort=1;if(s.s!=='vide')this.pieges.push({id:s.id,k:'banane',x:s.x,z:s.z,y:s.gy,par:s.par,t:0})}continue}
       if(s.k==='bombe'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(!ar)M.mur(s);if(s.s!=='vide'&&s.y<=s.gy+.5){s.y=s.gy+.5;s.vy=0;s.v*=Math.exp(-4*dt)}let b=s.t>s.vie;if(s.t>.35)for(const k of this.karts)if(k!==s.par&&!k.mort&&Math.hypot(k.x-s.x,k.z-s.z)<2.4&&Math.abs(k.y-s.y)<2)b=true;if(b){s.mort=1;this.explose(s.x,s.y,s.z,7.5,s.par)}if(s.y<-60)s.mort=1;continue}
       if(s.k==='frelon'){const c=s.cible;if(!c||c.mort){s.mort=1;continue}const dx=c.x-s.x,dz=c.z-s.z,L=Math.hypot(dx,dz);if(L<26||s.proche){s.proche=(s.proche||0)+dt;const sp=Math.max(s.v*.6,c.v+18);if(L<2.5||s.proche>3){s.mort=1;this.explose(c.x,c.y,c.z,6.5,s.par);continue}s.x+=dx/L*sp*dt;s.z+=dz/L*sp*dt;s.y+=(c.y+1+Math.min(7,L*.4)-s.y)*Math.min(1,dt*6);s.cap=Math.atan2(dx,dz);if(c===this.moi)this.alerte=.2}else{const p=M.pt(M.loc(s)+6,0);const a=Math.atan2(p.x-s.x,p.z-s.z);s.cap=a;s.x+=Math.sin(a)*s.v*dt;s.z+=Math.cos(a)*s.v*dt;s.y+=(p.y+6-s.y)*Math.min(1,dt*4)}M.loc(s);if(s.t>s.vie)s.mort=1;continue}
       // boule et canard
@@ -184,7 +204,7 @@ export class Course{
       if(n){if(s.k==='canard'&&s.t>.3){s.mort=1;this.e('plouf',null,s);continue}const vx=Math.sin(s.cap),vz=Math.cos(s.cap),vn=vx*n.nx+vz*n.nz;if(vn<0){s.cap=Math.atan2(vx-2*vn*n.nx,vz-2*vn*n.nz);s.reb--;this.e('rebond',null,{x:s.x,y:s.y,z:s.z})}if(s.reb<0){s.mort=1;this.e('plouf',null,s)}}
       M.sol_(s);if(s.s==='vide'){s.vy=(s.vy||0)-(s.k==='canard'?0:G*dt);s.y+=s.vy*dt;if(s.y<-60)s.mort=1}else{if(s.vy&&s.y>s.gy+.6){s.vy-=G*dt;s.y+=s.vy*dt}else{s.y+=(s.gy+.45-s.y)*Math.min(1,dt*20);s.vy=0}}
       if(s.t>s.vie){s.mort=1;this.e('plouf',null,s)}
-      for(const k of this.karts){if(k.mort||k===s.par&&s.t<.45)continue;const dx=k.x-s.x,dz=k.z-s.z;if(dx*dx+dz*dz<2.9&&Math.abs(k.y-s.y)<1.9){s.mort=1;this.touche(k,'choc',s.par);break}}
+      for(const k of this.karts){if(k.mort||k===s.par&&s.t<.45)continue;const dx=k.x-s.x,dz=k.z-s.z;if(dx*dx+dz*dz<2.9&&Math.abs(k.y-s.y)<1.9){s.mort=1;this.eid=s.id;this.touche(k,'choc',s.par);this.eid=0;break}}
       if(!s.mort)for(const p of this.pieges)if(!p.mort&&(p.x-s.x)**2+(p.z-s.z)**2<1.6){p.mort=1;s.mort=1;this.e('plouf',null,s)}
     }
     if(this.alerte>0)this.alerte-=dt;
@@ -197,7 +217,7 @@ export class Course{
     const N=M.N,hw=M.hw,i=k.i,vi=Math.max(6,k.v);
     a.tm-=dt;if(a.tm<=0){a.tm=1+this.rnd()*2.5;a.lx=(this.rnd()-.5)*hw*.55+a.perso*hw*.35}
     // élastique
-    if(this.moi&&!this.moi.fini&&this.mode==='course'){const ec=(this.moi.prog-k.prog)/N;k.elast=a.sk+borne(ec*.55,-.055,.075)}else k.elast=a.sk;
+    let ref=this.moi;if(this.net){ref=null;for(const q of this.karts)if(q.hum&&!q.fini&&q!==k&&(!ref||Math.abs(q.prog-k.prog)<Math.abs(ref.prog-k.prog)))ref=q}if(ref&&!ref.fini&&this.mode==='course'){const ec=(ref.prog-k.prog)/N;k.elast=a.sk+borne(ec*.55,-.055,.075)}else k.elast=a.sk;
     if(k.fini)k.elast=-.05;
     const la=(3.2+vi*.23),cu=(j)=>M.cu[(Math.floor(i+j)+N*2)%N];let c1=0,c2=0;for(let j=0;j<8;j++){c1+=cu(j*1.3)/8;c2+=cu(6+j*2.2)/8}
     let lat=a.lx*.6+borne(c2*34,-1,1)*hw*.5,ur=0;
