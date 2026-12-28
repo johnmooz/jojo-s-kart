@@ -1,0 +1,243 @@
+// Moteur de course (sans affichage) : conduite, objets, adversaires, classement
+import {PILOTES,VEHICULES,OBJETS,TIRAGE,TIRAGE_BATAILLE,POINTS} from './data.js';
+import {borne,ecart} from './piste.js';
+const G=27;
+export const VITESSES=[{nom:'Tranquille',f:.84,ia:-.075,desc:'50 cc'},{nom:'Normal',f:1,ia:-.035,desc:'100 cc'},{nom:'Rapide',f:1.14,ia:0,desc:'150 cc'}];
+
+export function stats(p,v){const P=PILOTES[p],V=VEHICULES[v],r={};for(const k of['v','a','m','p','t'])r[k]=borne(V.s[k]+P.b[k]*.75,.5,11);return r}
+
+export class Kart{
+  constructor(n,p,v,humain,classe){
+    this.n=n;this.pil=p;this.veh=v;this.humain=humain;this.trait=VEHICULES[v].trait;const s=this.st=stats(p,v);
+    this.vm=(25.6+.5*s.v)*classe.f;this.acc=(7.5+1.15*s.a)*(.7+.3*classe.f);this.man=1.16+.052*s.m;this.masse=.7+.11*s.p;this.hors=.42+.045*s.t;if(this.trait==='terrain')this.hors=.96;
+    this.x=this.y=this.z=0;this.cap=0;this.m=0;this.v=0;this.vy=0;this.sol=true;this.i=0;this.d=0;this.s='route';this.gy=0;
+    this.dir=0;this.der=0;this.ch=0;this.niv=0;this.boost=0;this.air=0;this.fig=0;this.rampe=0;this.spin=0;this.spinT=1;this.spinK='';this.inv=0;this.star=0;this.mini=0;this.bulle=0;this.fusee=0;this.tarte=0;
+    this.kx=this.kz=0;this.obj=null;this.nb=0;this.obj2=null;this.nb2=0;this.roul=0;this.tour=0;this.prog=0;this.fini=0;this.rang=n+1;this.best=0;this.temps=[];this.t0=0;this.asp=0;this.aspT=0;this.chute=0;this.surI=0;this.sens=0;this.pH=0;
+    this.vies=3;this.touches=0;this.mort=0;this.taille=1;this.pv={};this.freq=0;
+    this.ia={lat:0,tO:2,lx:0,sk:0,bl:0,der:0,cible:null,rec:0,tm:0};
+  }
+}
+const ENT={g:0,av:0,fr:0,dr:0,sa:0,ob:0,ar:0};
+
+export class Course{
+  constructor(o){// {monde, karts:[{p,v,humain}], tours, classe(0-2), mode:'course'|'chrono'|'bataille', rnd}
+    Object.assign(this,{monde:o.monde,tours:o.tours||3,mode:o.mode||'course',rnd:o.rnd||Math.random});
+    this.cl=VITESSES[o.classe??1];this.t=-4.2;this.dt0=0;this.ev=[];this.pieges=[];this.tirs=[];this.expl=[];this.ordre=[];this.finis=[];this.fin=false;this.id=1;this.der=false;this.duree=180;
+    this.karts=o.karts.map((k,n)=>new Kart(n,k.p,k.v,!!k.humain,this.cl));
+    this.moi=this.karts.find(k=>k.humain)||null;
+    const N=this.karts.length;
+    this.karts.forEach((k,n)=>{k.ia.sk=this.cl.ia+(o.forces?o.forces[n]:-(n/N)*.05);k.ia.perso=(this.rnd()-.5);if(k.humain)k.ia.sk=-.02;
+      if(this.mode==='bataille'){let a=n/N*Math.PI*2+.3;const M=this.monde,T=M.T*.84;for(let q=0;q<30;q++){let ok=true;for(let r=-3;r<=8;r+=1.5)for(const w of[-2.5,0,2.5])if(M.h(Math.sin(a)*(T-r)+Math.cos(a)*w,Math.cos(a)*(T-r)-Math.sin(a)*w)>0)ok=false;if(ok)break;a+=.05}k.x=Math.sin(a)*T;k.z=Math.cos(a)*T;k.y=this.monde.h(k.x,k.z);k.cap=k.m=a+Math.PI}
+      else{const P=this.monde,q=o.grille?o.grille[n]:n,i=P.N-5-q*2.6,p=P.pt(i,(q%2?1:-1)*P.hw*.42);Object.assign(k,{x:p.x,y:p.y,z:p.z,cap:p.cap,m:p.cap,i});k.tour=-1;k.rang=q+1}
+      this.monde.sol_(k);k.y=k.gy;k.prog=(k.tour*(this.monde.N||0))+k.i;k.surI=k.i});
+    this.classe_();
+  }
+  e(t,k,o){this.ev.push({...o,t,k})}
+  classe_(){
+    if(this.mode==='bataille'){this.ordre=[...this.karts].sort((a,b)=>(a.mort?a.mort:1e9)===(b.mort?b.mort:1e9)?(b.vies-a.vies)||(b.touches-a.touches)||(a.n-b.n):(b.mort||1e9)-(a.mort||1e9))}
+    else this.ordre=[...this.karts].sort((a,b)=>a.fini&&b.fini?a.fini-b.fini:a.fini?-1:b.fini?1:b.prog-a.prog);
+    this.ordre.forEach((k,i)=>k.rang=i+1);
+  }
+  pas(dt,ent){
+    this.ev.length=0;const av=this.t;this.t+=dt;const t=this.t;
+    for(const c of[-3,-2,-1])if(av<c&&t>=c)this.e('bip',null,{n:-c});
+    if(av<0&&t>=0){this.e('go');for(const k of this.karts){k.t0=0;const pr=k.pre||0;if(k.humain){if(pr>.05&&pr<=1.15){this.turbo(k,k.trait==='depart'?2.6:1.3,'depart')}else if(pr>1.9){k.spin=k.spinT=.9;k.spinK='cale';this.e('cale',k)}}else if(this.rnd()<.45+this.cl.ia*3)this.turbo(k,.9,'depart')}}
+    for(const k of this.karts){
+      if(k.mort)continue;
+      let e=k.humain&&!k.fini&&!k.auto?ent:this.pense(k,dt);
+      if(t<0){if(k.humain){k.pre=ent.av&&!ent.auto?(k.pre||0)+dt:0;k.freq=ent.av?.6:0}else k.freq=.3+.3*Math.sin(t*9+k.n);continue}
+      this.conduire(k,e,dt);
+    }
+    if(t>=0){this.chocs(dt);this.objets(dt)}
+    if(this.mode==='bataille')this.finBataille();
+    this.classe_();
+  }
+  turbo(k,d,src){if(k.trait==='turbo')d*=1.35;k.boost=Math.max(k.boost,d);this.e('turbo',k,{src})}
+  touche(k,type,par){// renvoie true si touché
+    if(k.inv>0||k.star>0||k.fusee>0||k.chute>0||k.fini&&this.mode!=='bataille'&&k.humain||k.mort)return false;
+    if(k.bulle>0){k.bulle=0;k.inv=.6;this.e('pop',k);return false}
+    let d={glisse:1.05,choc:1.25,explose:1.7,orage:.8}[type]||1;if(k.trait==='savon')d*=.5;
+    k.spin=k.spinT=d;k.spinK=type;k.der=0;k.ch=0;k.boost=0;k.inv=d+1.4;if(type==='explose'){k.vy=9;k.sol=false}if(k.trait==='reprise')k.rep=1;
+    if(type!=='orage'&&k.obj&&type==='explose'){k.obj=null;k.nb=0}
+    this.e('touche',k,{type,par});
+    if(this.mode==='bataille'&&type!=='orage'){k.vies--;if(par&&par!==k){par.touches++}if(k.vies<=0){k.mort=this.t;this.e('elimine',k,{par})}}
+    return true;
+  }
+  conduire(k,e,dt){
+    const M=this.monde,arene=M.genre==='arene',ox=k.x,oz=k.z,oy=k.y;
+    for(const c of['inv','star','bulle','fusee','tarte','boost','mini'])if(k[c]>0){k[c]-=dt;if(k[c]<=0){k[c]=0;if(c==='mini')this.e('grandit',k);if(c==='fusee'){this.e('fuseefin',k);k.inv=1;k.boost=.8}}}
+    k.taille+=((k.mini>0?.5:k.star>0?1.12:1)-k.taille)*Math.min(1,dt*7);
+    if(k.chute>0){k.chute-=dt;if(k.chute<=0)this.replace(k);return}
+    let st=borne(e.g||0,-1,1),av=e.av,fr=e.fr;
+    if(k.spin>0){k.spin-=dt;st=0;av=0;fr=0;k.v*=Math.exp(-2.6*dt);if(k.spin<=0){k.spin=0;if(k.rep){k.rep=0;this.turbo(k,.9,'mini')}}}
+    if(k.fusee>0){this.autopilote(k,dt);}
+    else{
+    k.dir+=(st-k.dir)*Math.min(1,dt*(k.humain?9:12));
+    const sa=e.sa&&!k.pv.sa,dr=e.dr;
+    if(sa&&k.sol&&!k.spin&&k.v>-2){k.vy=7.2;k.sol=false;k.rampe=0;this.e('saut',k)}
+    else if(sa&&!k.sol&&k.rampe>0&&k.air<.45&&!k.fig){k.fig=1;k.figT=0;this.e('figure',k)}
+    // dérapage
+    if(dr&&!k.der&&k.sol&&Math.abs(st)>.25&&k.v>11&&!k.spin){k.der=Math.sign(st);k.ch=0;k.niv=0;this.e('derape',k)}
+    if(k.der){
+      if(!dr||k.v<8||k.spin){const n=k.niv;k.der=0;k.ch=0;k.niv=0;if(n&&!k.spin)this.turbo(k,[0,.75,1.35,2.2][n],'mini')}
+      else if(k.sol){k.ch+=dt*(k.trait==='derape'?1.4:1)*(.75+.5*Math.max(0,st*k.der));const n=k.ch>3.1?3:k.ch>1.9?2:k.ch>.85?1:0;if(n>k.niv){k.niv=n;this.e('etincelle',k,{n})}}
+    }
+    // vitesse
+    const off=k.s==='herbe'&&k.sol,boue=k.s==='boue'&&k.sol&&k.trait!=='flotte';
+    let vm=k.vm*(1+(k.humain?0:k.elast||0));if(k.fini)vm*=.8;
+    if(k.trait==='ligne'&&Math.abs(k.dir)<.12)vm*=1.045;
+    if(k.mini>0)vm*=.72;if(k.star>0)vm*=1.18;
+    if(k.boost>0)vm*=1.33;else if(!(k.star>0)){if(off)vm*=k.hors;if(boue)vm*=Math.max(.5,k.hors)}
+    if(av){if(k.v<vm){const a=k.boost>0?46:k.star>0?24:k.acc;k.v+=a*(k.boost>0?1:Math.max(.12,1.15-Math.max(0,k.v)/vm))*dt;if(k.v>vm)k.v=vm}else k.v-=(k.v-vm)*(off||boue?4:1.8)*dt}
+    else if(k.boost>0){k.v+=(vm-k.v)*4*dt}
+    else if(!fr)k.v-=Math.sign(k.v)*Math.min(Math.abs(k.v),7*dt);
+    if(fr)k.v=k.v>0?Math.max(k.v-34*dt,av?3:-.1):Math.max(-9,k.v-14*dt);
+    // direction
+    const vabs=Math.abs(k.v),q=borne(vabs/9,0,1)*(1-.3*borne((vabs-18)/22,0,1));
+    let w;if(k.der){const s=k.dir*k.der;w=k.der*(.78+.62*s)*(k.trait==='serre'?1.42:1.2)*k.man*q;}else w=k.dir*k.man*q;
+    if(!k.sol)w*=k.trait==='air'?.95:.35;if(k.v<-.5)w=-w;
+    if(!k.spin){k.cap-=w*dt;k.v*=1-(k.der?.05:.09)*Math.abs(k.dir)*dt}
+    const glace=k.s==='glace'&&k.trait!=='flotte';let gr=!k.sol?1.2:k.der?(glace?2.6:4.6):glace?3+k.st.t*.18:13;if(k.spin)gr=1;
+    k.m+=ecart(k.cap,k.m)*Math.min(1,dt*gr);
+    k.x+=Math.sin(k.m)*k.v*dt+k.kx*dt;k.z+=Math.cos(k.m)*k.v*dt+k.kz*dt;const f=Math.exp(-4*dt);k.kx*=f;k.kz*=f;
+    }
+    // murs
+    let n=null;if(arene)n=M.deplace(k,ox,oz);else{M.loc(k);n=M.mur(k)}
+    if(n&&!k.fusee){const vx=Math.sin(k.m)*k.v,vz=Math.cos(k.m)*k.v,vn=vx*n.nx+vz*n.nz;if(vn<0){const imp=-vn;let wx=vx-vn*n.nx*1.0,wz=vz-vn*n.nz*1.0;const nv=Math.hypot(wx,wz),sg=Math.sign(k.v)||1;
+        if(nv>1.5){const na=Math.atan2(wx*sg,wz*sg);k.m=na;k.cap+=ecart(na,k.cap)*Math.min(1,(imp>6?.55:.25))}k.v=sg*nv*(1-Math.min(.35,imp*.022));k.kx+=n.nx*Math.min(6,imp*.4);k.kz+=n.nz*Math.min(6,imp*.4);
+        if(imp>5&&!(k.mt>0)){this.e('mur',k,{imp});k.mt=.35;if(imp>12){k.der=0;k.niv=0}if(k.trait==='reprise'&&imp>8)this.turbo(k,.5,'mini')}k.ia.mur=(k.ia.mur||0)+dt}}
+    if(k.mt>0)k.mt-=dt;
+    // vertical
+    const s=M.sol_(k);if(s==='vide'&&!k.fusee){k.sol=false}
+    if(k.fusee>0){k.y+=(k.gy+1.1-k.y)*Math.min(1,dt*8);if(s==='vide')k.y=Math.max(k.y,(M.y?M.y[Math.floor(k.i)%M.N]:0)+1);k.sol=false;k.vy=0}
+    else if(k.sol){const vyS=(k.gy-oy)/dt,pr=k.y+k.vy*dt-.5*G*dt*dt;if(k.gy>=pr-.12&&!(k.vy>3&&pr>k.gy+.02)){k.y=k.gy;k.vy=borne(vyS,-14,14)}else{k.sol=false;k.air=0;k.rampe=k.vy>3.5?1:0;k.y=pr}}
+    if(!k.sol&&!(k.fusee>0)){k.air+=dt;k.vy-=G*dt;k.y+=k.vy*dt;if(s!=='vide'&&k.y<=k.gy){if(k.y<k.gy-2.2&&!arene){/* sous le tablier : on tombe */}else{const ch=-k.vy;k.y=k.gy;k.vy=0;k.sol=true;if(k.air>.18)this.e('pose',k,{f:ch});if(k.fig){this.turbo(k,k.trait==='figure'?1.6:.8,'figure')}k.fig=0;k.rampe=0;k.air=0}}}
+    if(k.fig)k.figT+=dt;
+    const bas=arene?-12:(M.y[Math.floor(k.i)%M.N]-11);if(k.y<bas){k.chute=1.1;k.v=0;k.vy=0;this.e('chute',k);if(this.mode==='bataille'){k.vies--;if(k.vies<=0){k.mort=this.t;this.e('elimine',k,{})}}return}
+    // turbos au sol
+    if(k.sol){for(const b of M.turbos){let on;if(arene){const dx=k.x-b.x,dz=k.z-b.z;on=dx*dx+dz*dz<9}else{const N=M.N,e2=((k.i-b.i+N*1.5)%N)-N/2;on=e2>-1.2&&e2<b.n*2.2&&Math.abs(k.d-b.d)<b.w+.5}if(on&&k.boost<.75)this.turbo(k,.95,'sol')}
+      if(!arene&&k.s!=='vide'&&!M.vide[Math.floor(k.i)%M.N])k.surI=k.i}
+    // dangers
+    if(!(k.fusee>0))for(const g of M.dangers){const p=M.danger(g,this.t);if(!p.on)continue;const dx=k.x-p.x,dz=k.z-p.z,r=g.m==='taxi'||g.m==='wagonnet'?2.3:g.m==='pilon'||g.m==='vache'?2:1.6;if(dx*dx+dz*dz<r*r&&Math.abs(k.y-p.y)<2.2){if(this.touche(k,g.k==='traffic'||g.k==='hop'?'explose':'choc'))this.e('danger',k,{m:g.m})}}
+    // caisses
+    for(const b of M.boites)if(b.t<=0){const dx=k.x-b.x,dz=k.z-b.z;if(dx*dx+dz*dz<4.6&&Math.abs(k.y-b.y)<2.6){b.t=4;this.e('caisse',k,{b});const dbl=k.trait==='double';if(!k.obj&&!(k.roul>0)&&!k.fini){k.roul=1.5}else if(dbl&&!k.obj2&&!(k.roul2>0)&&!k.fini)k.roul2=1.5}}
+    if(k.roul>0){k.roul-=dt;if(e.ob&&!k.pv.ob&&k.roul<1)k.roul=0;if(k.roul<=0){k.obj=this.tire(k);k.nb=OBJETS[k.obj].n;this.e('objet',k,{o:k.obj})}}
+    else if(e.ob&&!k.pv.ob&&k.obj&&!k.spin&&!(k.fusee>0))this.utilise(k,e.ar);
+    if(k.roul2>0){k.roul2-=dt;if(k.roul2<=0){k.obj2=this.tire(k);k.nb2=OBJETS[k.obj2].n;if(k.obj)this.e('objet',k,{o:k.obj2})}}
+    if(!k.obj&&k.obj2&&!(k.roul>0)){k.obj=k.obj2;k.nb=k.nb2;k.obj2=null}
+    k.pv.sa=e.sa;k.pv.ob=e.ob;
+    // progression
+    if(!arene){const N=M.N,av2=k.pi??k.i;if(av2>N*.75&&k.i<N*.25){k.tour++;this.passe(k)}else if(av2<N*.25&&k.i>N*.75)k.tour--;k.pi=k.i;k.prog=k.tour*N+k.i;
+      const a=Math.floor(k.i)%N,dd=Math.sin(k.cap)*M.tx[a]+Math.cos(k.cap)*M.tz[a];k.sens=dd<-.35&&k.v>3?k.sens+dt:0;
+      // aspiration
+      let as=0;if(k.v>16&&k.sol&&!k.boost)for(const o of this.karts){if(o===k||o.mort)continue;const dx=o.x-k.x,dz=o.z-k.z,L=Math.hypot(dx,dz);if(L<15&&L>2.5&&(dx*Math.sin(k.m)+dz*Math.cos(k.m))/L>.965&&o.v>14){as=1;break}}
+      k.asp=as?k.asp+dt*(k.trait==='aspi'?2:1):Math.max(0,k.asp-dt*2);if(k.asp>1.7){k.asp=0;this.turbo(k,.8,'aspi')}}
+    k.freq=borne(Math.abs(k.v)/38,0,1.3)*.8+(av?.2:0);
+  }
+  autopilote(k,dt){const M=this.monde;if(M.genre==='arene'){k.fusee=0;return}
+    const p=M.pt(k.i+7,0),a=Math.atan2(p.x-k.x,p.z-k.z);k.cap+=ecart(a,k.cap)*Math.min(1,dt*9);k.m=k.cap;k.v+=(k.vm*1.75-k.v)*Math.min(1,dt*3);k.dir=0;k.der=0;k.x+=Math.sin(k.m)*k.v*dt;k.z+=Math.cos(k.m)*k.v*dt}
+  replace(k){const M=this.monde;k.v=0;k.vy=0;k.kx=k.kz=0;k.der=0;k.spin=0;k.fig=0;k.inv=2.2;k.sol=false;
+    if(M.genre==='arene'){let b=[0,0],bd=-1;for(let q=0;q<12;q++){const x=(this.rnd()-.5)*M.T*1.3,z=(this.rnd()-.5)*M.T*1.3;let d=1e9;if(M.h(x,z)>0)continue;for(const o of this.karts)if(o!==k)d=Math.min(d,Math.hypot(o.x-x,o.z-z));if(d>bd){bd=d;b=[x,z]}}k.x=b[0];k.z=b[1];k.y=4;k.cap=k.m=Math.atan2(-k.x,-k.z)}
+    else{const N=M.N;let i=k.surI;for(let q=0;q<40;q++){let ok=true;for(let j=-1;j<9;j++)if(M.trou[(Math.floor(i)+j+N)%N])ok=false;for(const r of M.rampes)if(((i-r.i+N)%N)<r.len+1)ok=false;if(ok)break;i=(i-1+N)%N}
+      const p=M.pt(i,0);k.x=p.x;k.z=p.z;k.y=p.y+3.5;k.cap=k.m=p.cap;if(k.i>N*.75&&i<N*.25){k.tour++}else if(k.i<N*.25&&i>N*.75)k.tour--;k.i=i;k.pi=i}
+    M.sol_(k);this.e('retour',k)}
+  passe(k){const t=this.t;if(k.fini)return;if(k.tour<=0){if(k.tour===0&&!k.dep){k.dep=1;k.t0=0}return}
+    if((k.maxT||0)>=k.tour)return;k.maxT=k.tour;const d=t-k.t0;k.t0=t;k.temps.push(d);if(!k.best||d<k.best)k.best=d;
+    if(k.tour>=this.tours){if(!k.fini){k.fini=t;k.der=0;this.finis.push(k);this.classe_();this.e('arrivee',k,{rang:k.rang,tps:t})}}else this.e('tour',k,{n:k.tour+1,tps:d,dernier:k.tour+1===this.tours})}
+  terminer(){// temps estimés pour ceux qui roulent encore
+    const M=this.monde;this.classe_();let av=Math.max(0,...this.finis.map(k=>k.fini));for(const k of this.ordre)if(!k.fini){const reste=this.tours*M.N-k.prog,tt=this.t+reste*M.pas/(k.vm*.86);k.est=Math.max(tt,av+.2);av=k.est}}
+  // ---- chocs entre karts
+  chocs(dt){const K=this.karts;for(let a=0;a<K.length;a++)for(let b=a+1;b<K.length;b++){const p=K[a],q=K[b];if(p.mort||q.mort||p.chute>0||q.chute>0)continue;const dx=q.x-p.x,dz=q.z-p.z,R=1.05*(p.taille+q.taille),d2=dx*dx+dz*dz;if(d2>R*R||Math.abs(p.y-q.y)>1.6)continue;
+      if((p.star>0||p.fusee>0)&&!(q.star>0)&&!(q.fusee>0)){this.touche(q,'choc',p);continue}if((q.star>0||q.fusee>0)&&!(p.star>0)&&!(p.fusee>0)){this.touche(p,'choc',q);continue}
+      if(p.mini>0&&!(q.mini>0)&&q.v>10){this.touche(p,'choc',q)}else if(q.mini>0&&!(p.mini>0)&&p.v>10)this.touche(q,'choc',p);
+      const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,ex=R-d,mt=p.masse+q.masse,fp=q.masse/mt,fq=p.masse/mt;p.x-=nx*ex*fp;p.z-=nz*ex*fp;q.x+=nx*ex*fq;q.z+=nz*ex*fq;
+      const rv=(Math.sin(p.m)*p.v-Math.sin(q.m)*q.v)*nx+(Math.cos(p.m)*p.v-Math.cos(q.m)*q.v)*nz;if(rv>0){const j=Math.min(9,rv*.7+2.2);p.kx-=nx*j*fp*1.4;p.kz-=nz*j*fp*1.4;q.kx+=nx*j*fq*1.4;q.kz+=nz*j*fq*1.4;if(!(p.cc>this.t)){this.e('choc',p,{q,f:rv});p.cc=this.t+.3}}}}
+  // ---- objets
+  tire(k){let T;if(this.mode==='bataille'){T={...TIRAGE_BATAILLE}}else{const n=this.karts.length;let f=n>1?(k.rang-1)/(n-1):.4;if(k.trait==='chance')f=Math.min(1,f+.2);T={};for(const o in TIRAGE){const[a,b,c]=TIRAGE[o];T[o]=f<.5?a+(b-a)*f*2:b+(c-b)*(f-.5)*2}if(this.t<25){T.orage=0;T.frelon=0;T.baguette=0}if(n===1)return'piment';if(this.tirs.some(s=>s.k==='frelon'))T.frelon=0}
+    let s=0;for(const o in T)s+=T[o];let r=this.rnd()*s;for(const o in T){r-=T[o];if(r<=0)return o}return'banane'}
+  utilise(k,ar){const o=k.obj,M=this.monde;const sx=Math.sin(k.cap),sz=Math.cos(k.cap);
+    const arr=ar;if(o==='banane'&&k.humain&&ar)ar=2;const tir=(t,o2)=>this.tirs.push({id:this.id++,k:t,par:k,x:k.x+sx*(arr?-2.4:2.4),z:k.z+sz*(arr?-2.4:2.4),y:k.y+.5,i:k.i,d:k.d,cap:k.cap+(arr?Math.PI:0),t:0,...o2});
+    if(o==='banane'){if(ar===2){tir('lob',{vy:9,v:k.v+14,pose:'banane',cap:k.cap,x:k.x,z:k.z})}else this.pieges.push({id:this.id++,k:'banane',x:k.x-sx*2.3,z:k.z-sz*2.3,y:k.gy>-50?k.gy:k.y,par:k,t:0})}
+    if(o==='boule'||o==='boule3')tir('boule',{v:Math.max(34,k.v+16),vie:7,reb:5});
+    if(o==='canard'){tir('canard',{v:arr?30:Math.max(36,k.vm*1.32),vie:arr?6:11,cible:arr?null:this.devant(k)})}
+    if(o==='bombe')tir('bombe',{v:arr?6:k.v+17,vy:arr?4:9,vie:2.4});
+    if(o==='frelon'){tir('frelon',{v:58,vie:25,cible:this.ordre.find(q=>!q.fini)||this.ordre[0]})}
+    if(o==='piment'||o==='piment3')this.turbo(k,1.25,'piment');
+    if(o==='bulle')k.bulle=11;if(o==='disco'){k.star=7.5;k.spin=0;k.mini=0}
+    if(o==='baguette'){k.fusee=3.6+Math.min(1.6,k.rang*.15);k.spin=0;k.mini=0}
+    if(o==='orage')for(const q of this.karts)if(q!==k&&!q.mort&&!q.fini){if(this.touche(q,'orage',k)){q.mini=3+4*(1-(q.rang-1)/this.karts.length)}}
+    if(o==='tarte')for(const q of this.karts)if(q!==k&&q.rang<k.rang&&!q.fini&&!(q.star>0)){if(q.bulle>0){q.bulle=0;this.e('pop',q)}else q.tarte=5.5}
+    this.e('utilise',k,{o});k.nb--;if(k.nb<=0){k.obj=null;k.nb=0}}
+  devant(k){if(this.mode==='bataille'){let b=null,bd=1e9;for(const q of this.karts)if(q!==k&&!q.mort){const d=Math.hypot(q.x-k.x,q.z-k.z);if(d<bd){bd=d;b=q}}return b}return this.ordre[k.rang-2]||null}
+  explose(x,y,z,r,par){this.e('boum',null,{x,y,z,r});for(const q of this.karts)if(Math.hypot(q.x-x,q.z-z)<r&&Math.abs(q.y-y)<4)this.touche(q,'explose',par)}
+  objets(dt){const M=this.monde,ar=M.genre==='arene';
+    for(const b of M.boites)if(b.t>0)b.t-=dt;
+    for(const p of this.pieges){p.t+=dt;for(const k of this.karts){if(k===p.par&&p.t<.8||k.mort||k.fusee>0)continue;const dx=k.x-p.x,dz=k.z-p.z;if(dx*dx+dz*dz<2.6&&Math.abs(k.y-p.y)<1.4){p.mort=1;if(k.trait==='ecrase'){this.e('ecrase',k);break}this.touche(k,'glisse',p.par);break}}}
+    for(const s of this.tirs){s.t+=dt;
+      if(s.k==='lob'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(s.s==='vide'?s.y<-40:s.y<=s.gy){s.mort=1;if(s.s!=='vide')this.pieges.push({id:this.id++,k:'banane',x:s.x,z:s.z,y:s.gy,par:s.par,t:0})}continue}
+      if(s.k==='bombe'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(!ar)M.mur(s);if(s.s!=='vide'&&s.y<=s.gy+.5){s.y=s.gy+.5;s.vy=0;s.v*=Math.exp(-4*dt)}let b=s.t>s.vie;if(s.t>.35)for(const k of this.karts)if(k!==s.par&&!k.mort&&Math.hypot(k.x-s.x,k.z-s.z)<2.4&&Math.abs(k.y-s.y)<2)b=true;if(b){s.mort=1;this.explose(s.x,s.y,s.z,7.5,s.par)}if(s.y<-60)s.mort=1;continue}
+      if(s.k==='frelon'){const c=s.cible;if(!c||c.mort){s.mort=1;continue}const dx=c.x-s.x,dz=c.z-s.z,L=Math.hypot(dx,dz);if(L<26||s.proche){s.proche=(s.proche||0)+dt;const sp=Math.max(s.v*.6,c.v+18);if(L<2.5||s.proche>3){s.mort=1;this.explose(c.x,c.y,c.z,6.5,s.par);continue}s.x+=dx/L*sp*dt;s.z+=dz/L*sp*dt;s.y+=(c.y+1+Math.min(7,L*.4)-s.y)*Math.min(1,dt*6);s.cap=Math.atan2(dx,dz);if(c===this.moi)this.alerte=.2}else{const p=M.pt(M.loc(s)+6,0);const a=Math.atan2(p.x-s.x,p.z-s.z);s.cap=a;s.x+=Math.sin(a)*s.v*dt;s.z+=Math.cos(a)*s.v*dt;s.y+=(p.y+6-s.y)*Math.min(1,dt*4)}M.loc(s);if(s.t>s.vie)s.mort=1;continue}
+      // boule et canard
+      const ox=s.x,oz=s.z;
+      if(s.k==='canard'){let c=s.cible;if(c&&(c.mort||c.fini&&c.humain))c=null;let a=s.cap;const L=c?Math.hypot(c.x-s.x,c.z-s.z):1e9;if(c&&(L<22||ar))a=Math.atan2(c.x-s.x,c.z-s.z);else if(!ar&&s.cible!==null){const p=M.pt(M.loc(s)+5,borne(s.d,-M.hw*.5,M.hw*.5));a=Math.atan2(p.x-s.x,p.z-s.z)}s.cap+=borne(ecart(a,s.cap),-3.6*dt,3.6*dt)*(L<22?1.3:2);if(c===this.moi&&L<60)this.alerte=.2}
+      s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;let n;if(ar){n=M.deplace(s,ox,oz,.4)}else{M.loc(s);n=M.mur(s,.4)}
+      if(n){if(s.k==='canard'&&s.t>.3){s.mort=1;this.e('plouf',null,s);continue}const vx=Math.sin(s.cap),vz=Math.cos(s.cap),vn=vx*n.nx+vz*n.nz;if(vn<0){s.cap=Math.atan2(vx-2*vn*n.nx,vz-2*vn*n.nz);s.reb--;this.e('rebond',null,{x:s.x,y:s.y,z:s.z})}if(s.reb<0){s.mort=1;this.e('plouf',null,s)}}
+      M.sol_(s);if(s.s==='vide'){s.vy=(s.vy||0)-(s.k==='canard'?0:G*dt);s.y+=s.vy*dt;if(s.y<-60)s.mort=1}else{if(s.vy&&s.y>s.gy+.6){s.vy-=G*dt;s.y+=s.vy*dt}else{s.y+=(s.gy+.45-s.y)*Math.min(1,dt*20);s.vy=0}}
+      if(s.t>s.vie){s.mort=1;this.e('plouf',null,s)}
+      for(const k of this.karts){if(k.mort||k===s.par&&s.t<.45)continue;const dx=k.x-s.x,dz=k.z-s.z;if(dx*dx+dz*dz<2.9&&Math.abs(k.y-s.y)<1.9){s.mort=1;this.touche(k,'choc',s.par);break}}
+      if(!s.mort)for(const p of this.pieges)if(!p.mort&&(p.x-s.x)**2+(p.z-s.z)**2<1.6){p.mort=1;s.mort=1;this.e('plouf',null,s)}
+    }
+    if(this.alerte>0)this.alerte-=dt;
+    this.tirs=this.tirs.filter(s=>!s.mort);this.pieges=this.pieges.filter(p=>!p.mort);if(this.pieges.length>40)this.pieges.shift()}
+  finBataille(){if(this.fin)return;const v=this.karts.filter(k=>!k.mort);if(v.length<=1||this.t>=this.duree){this.fin=true;this.classe_();this.e('finbataille')}}
+  // ---- pilotage automatique
+  pense(k,dt){
+    const a=k.ia,M=this.monde,e=k.en||(k.en={...ENT});e.sa=0;e.ob=0;e.ar=0;e.fr=0;e.av=1;
+    if(M.genre==='arene')return this.penseArene(k,e,dt);
+    const N=M.N,hw=M.hw,i=k.i,vi=Math.max(6,k.v);
+    a.tm-=dt;if(a.tm<=0){a.tm=1+this.rnd()*2.5;a.lx=(this.rnd()-.5)*hw*.55+a.perso*hw*.35}
+    // élastique
+    if(this.moi&&!this.moi.fini&&this.mode==='course'){const ec=(this.moi.prog-k.prog)/N;k.elast=a.sk+borne(ec*.55,-.055,.075)}else k.elast=a.sk;
+    if(k.fini)k.elast=-.05;
+    const la=(3.2+vi*.23),cu=(j)=>M.cu[(Math.floor(i+j)+N*2)%N];let c1=0,c2=0;for(let j=0;j<8;j++){c1+=cu(j*1.3)/8;c2+=cu(6+j*2.2)/8}
+    let lat=a.lx*.6+borne(c2*34,-1,1)*hw*.5,ur=0;
+    // caisses
+    if(!k.obj&&!(k.roul>0))for(const b of M.boites){const ec=(b.i-i+N)%N;if(ec>2&&ec<18&&b.t<=0&&Math.abs(b.d-k.d)<hw*.7){if(!ur||Math.abs(b.d-k.d)<Math.abs(lat-k.d)){lat=b.d;ur=1}}}
+    for(const b of M.turbos){const ec=(b.i-i+N)%N;if(ec>2&&ec<16&&!ur&&Math.abs(b.d-k.d)<hw*.6)lat=b.d}
+    // évitement
+    const evite=(x,z,r)=>{const dx=x-k.x,dz=z-k.z,av=dx*Math.sin(k.m)+dz*Math.cos(k.m);if(av<1||av>vi*1.05)return;const co=-dx*Math.cos(k.m)+dz*Math.sin(k.m);if(Math.abs(co)<r+1.1){const q={x,z,y:k.y,i:i+av/M.pas};const pp=M.pt(q.i,0),od=-(x-pp.x)*M.tz[Math.floor(q.i+N)%N]+(z-pp.z)*M.tx[Math.floor(q.i+N)%N];const s=od>k.d?-1:1;let l=od+s*(r+2.3);if(Math.abs(l)>hw*.9)l=od-s*(r+2.3);lat=borne(l,-hw*.92,hw*.92)}};
+    if(a.vigil===undefined)a.vigil=.55+this.rnd()*.4+this.cl.ia*2;
+    for(const p of this.pieges)if((p.id*7+k.n*3)%10<a.vigil*10)evite(p.x,p.z,1.2);
+    for(const g of M.dangers){const p=M.danger(g,this.t+.4);if(g.k==='stomp'||g.k==='static'||p.on)evite(p.x,p.z,1.8)}
+    // trou devant : on se recentre
+    for(let j=2;j<18;j++)if(M.trou[Math.floor(i+j)%N]){lat=borne(k.d*.5,-hw*.5,hw*.5);break}
+    const lim=Math.min(hw-1.2,hw);lat=borne(lat,-lim,lim);a.lat+=(lat-a.lat)*Math.min(1,dt*3.2);if(k.tarte>0)a.lat+=Math.sin(this.t*5+k.n)*dt*9;
+    const p=M.pt(i+la,a.lat),but=Math.atan2(p.x-k.x,p.z-k.z),df=-ecart(but,k.cap);
+    e.g=borne(df*2.9,-1,1);
+    const reqi=Math.max(Math.abs(c1),Math.abs(c2))*vi,cap=k.man*(1-.3*borne((vi-18)/22,0,1));
+    if(!k.der){e.dr=0;if(Math.abs(c2)>.017&&vi>18&&k.sol&&Math.sign(c2)===Math.sign(df)&&Math.abs(df)>.06&&k.s!=='glace'&&this.rnd()<dt*(5+this.cl.ia*30))e.dr=1}
+    else{e.dr=1;const dd=df*k.der;if(dd<-.32||(k.niv>0&&Math.abs(c2)<.009)||(Math.abs(c1)<.006&&Math.abs(c2)<.006))e.dr=0;e.g=borne(k.der*(-.55)+df*3.4,-1,1)}
+    if(reqi>cap*1.22&&!k.der)e.av=0;if(reqi>cap*1.6)e.fr=1;if(Math.abs(df)>1&&k.v>12)e.av=0;
+    // figure sur tremplin
+    if(!k.sol&&k.rampe&&k.air>.06&&!k.fig&&k.n%3!==0&&this.rnd()<dt*8)e.sa=1;
+    // coincé
+    if(this.t>2&&Math.abs(k.v)<2.5&&!k.spin&&!(k.chute>0)&&!k.fini){a.bl+=dt}else a.bl=Math.max(0,a.bl-dt*2);
+    if(a.rec>0){a.rec-=dt;e.av=0;e.fr=1;e.g=-Math.sign(df)||1;e.dr=0}else if(a.bl>1.1){a.bl=0;a.rec=.9;a.nrec=(a.nrec||0)+1;if(a.nrec>2){a.nrec=0;a.rec=0;k.chute=.3}}
+    this.iaObjet(k,e,dt,c2);return e}
+  iaObjet(k,e,dt,c){const a=k.ia;if(!k.obj||k.fini){a.tO=1+this.rnd()*3;return}a.tO-=dt;if(a.tO>0)return;const o=k.obj,dv=this.ordre[k.rang-2],dr=this.ordre[k.rang],N=this.monde.N;const ed=dv?(dv.prog-k.prog)*2:999,er=dr?(k.prog-dr.prog)*2:999;let u=false,ar=0;
+    if(o==='banane')u=er<22||a.tO<-6;else if(o==='boule'||o==='boule3'){u=ed<34&&Math.abs(c)<.012&&dv&&Math.abs(dv.d-k.d)<3;if(!u&&er<14&&a.tO<-3){u=true;ar=1}if(a.tO<-9)u=true}
+    else if(o==='canard')u=k.rang>1&&ed<120||a.tO<-8;else if(o==='piment'||o==='piment3')u=Math.abs(c)<.012&&k.s!=='vide'&&k.sol;else if(o==='bulle')u=a.tO<-1.5;else if(o==='bombe'){u=ed<40&&ed>10;if(a.tO<-7){u=true;ar=1}}else if(o==='frelon'){u=k.rang>1}else u=true;
+    if(u){if(this.moi&&dv===this.moi&&(o==='canard'||o==='boule')&&this.rnd()<.25-this.cl.ia){a.tO=2;return}e.ob=k.pv.ob?0:1;e.ar=ar;a.tO=.6+this.rnd()*(o==='piment3'||o==='boule3'?1.6:3)}}
+  penseArene(k,e,dt){const a=k.ia,M=this.monde;k.elast=-.12+this.cl.ia;a.tm-=dt;e.dr=0;
+    if(a.tm<=0){a.tm=.5+this.rnd()*.8;let b=null,bd=1e9;if(k.obj||k.star>0){for(const q of this.karts)if(q!==k&&!q.mort&&!(q.inv>0)){const d=Math.hypot(q.x-k.x,q.z-k.z)*(q===this.moi?1.1:1)+this.rnd()*14;if(d<bd){bd=d;b=q}}}
+      if(!b)for(const q of M.boites)if(q.t<=0){const d=Math.hypot(q.x-k.x,q.z-k.z)+this.rnd()*18;if(d<bd){bd=d;b=q}}a.cible=b}
+    const c=a.cible||{x:0,z:0};let but=Math.atan2(c.x-k.x,c.z-k.z);const L=Math.hypot(c.x-k.x,c.z-k.z);
+    // capteurs d'obstacles
+    const libre=(an,D)=>{for(let q=2;q<=D;q+=1.5){const x=k.x+Math.sin(an)*q,z=k.z+Math.cos(an)*q;if(M.dehors(x,z))return q;const h=M.h(x,z),h0=M.h(k.x+Math.sin(an)*(q-1.5),k.z+Math.cos(an)*(q-1.5));if(h>Math.max(h0,k.y)+1)return q}return D};
+    const D=9+k.v*.45;let mb=-1e9,mc=but;for(let q=-8;q<=8;q++){const an=k.cap+q*.26;const l=libre(an,D);const n=l/D*3-Math.abs(ecart(an,but))*1.0-Math.abs(q)*.03;if(n>mb){mb=n;mc=an}}
+    const df=-ecart(mc,k.cap);e.g=borne(df*2.4,-1,1);if(Math.abs(df)>.9&&k.v>13)e.av=0;if(libre(k.cap,D)<4+k.v*.12){e.av=0;e.fr=k.v>5?1:0}
+    if(this.t>2&&Math.abs(k.v)<2)a.bl+=dt;else a.bl=0;if(a.rec>0){a.rec-=dt;e.av=0;e.fr=1;e.g=-(Math.sign(df)||1)}else if(a.bl>.8){a.bl=0;a.rec=1}
+    if(k.obj){a.tO-=dt;if(a.tO<0){const o=k.obj,al=Math.abs(ecart(but,k.cap));let u=false;if(o==='boule'||o==='boule3')u=al<.16&&L<34;else if(o==='bombe')u=al<.25&&L<26&&L>9;else if(o==='canard')u=L<45;else if(o==='banane')u=a.tO<-2;else if(o==='piment'||o==='piment3')u=al<.3&&libre(k.cap,24)>20;else u=true;if(a.tO<-9)u=true;if(u){e.ob=k.pv.ob?0:1;a.tO=.8+this.rnd()*2}}}else a.tO=.6+this.rnd()*1.5;
+    return e}
+}
+export {POINTS};
