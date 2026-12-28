@@ -1,11 +1,19 @@
 # Jojo's Kart
 
-Jeu de course de karts en 3D, à jouer dans le navigateur : https://johnmooz.github.io/jojo-s-kart/
+Jeu de course de karts en 3D. Page de présentation avec tous les liens : https://johnmooz.github.io/jojo-s-kart/
+
+| Version | Fichier ou adresse |
+|---|---|
+| Navigateur | https://johnmooz.github.io/jojo-s-kart/jeu/ |
+| iPhone, iPad, Android | https://johnmooz.github.io/jojo-s-kart/jeu/installer.html |
+| Android (APK) | `Jojos_Kart_Android.apk` |
+| Casque Quest | `Jojos_Kart_Quest.apk` |
+| PC Windows | `Jojos_Kart_Windows.zip` |
 
 - 10 pilotes, 15 véhicules (karts, motos, tracteur, baignoire, soucoupe…), chacun avec sa particularité
 - 16 circuits en 4 coupes ; la Coupe Cosmos s'ouvre après un podium dans les 3 premières
 - 50, 100 et 150 cc ; finir les 4 coupes sur le podium dans ces trois vitesses débloque 200 cc et Reverse (circuits à l'envers)
-- Grand Prix (points et podium), entraînement contre la montre ou avec adversaires, bataille de ballons dans 3 arènes
+- Grand Prix (points et podium), entraînement seul contre la montre ou avec 3, 6 ou 9 ordinateurs, bataille de ballons dans 3 arènes
 - En ligne jusqu'à 8 joueurs, gratuit et sans compte : l'hôte crée la partie et partage un code de 4 lettres ou un lien (Grand Prix, course simple, bataille, ordinateurs en option)
 - Pièces à ramasser : un peu plus de vitesse, et des chocs plus courts
 - 24 objets, une musique par circuit, bruitages synthétisés
@@ -28,5 +36,8 @@ Astuces : garder le dérapage pour charger un turbo, sauter au bout d'un trempli
 
 ## Fichiers
 
-`js/data.js` contient les pilotes, véhicules, coupes et circuits ; `js/sim.js` la conduite et les adversaires ; `js/reseau.js` la connexion en ligne ; `js/themes.js` l'ambiance de chaque monde ; `js/son.js` les musiques et bruitages.
+- `index.html` : page de présentation ; `captures/` : ses images
+- `jeu/` : le jeu, sans étape de construction. `js/data.js` contient les pilotes, véhicules, coupes et circuits ; `js/sim.js` la conduite et les adversaires ; `js/monde.js` et `js/themes.js` les décors ; `js/image.js` les effets d'image (Haute et Ultra) ; `js/vr.js` la réalité virtuelle ; `js/reseau.js` la connexion en ligne ; `js/son.js` les musiques et bruitages ; `sw.js` le jeu sans internet
+- `sources/` : applications. Après un changement dans `jeu/`, relancer `sources/windows/construire.sh` et `sources/construire-apk.sh CLE MOT_DE_PASSE`, et augmenter `versionCode` dans les deux `AndroidManifest.xml`. La clé de signature n'est pas dans le dépôt : sans elle, une mise à jour ne s'installe pas par-dessus l'ancienne version.
+
 three.js et PeerJS (licence MIT), polices Lilita One et Fredoka (licence OFL).

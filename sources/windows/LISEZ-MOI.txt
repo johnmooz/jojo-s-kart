@@ -1,0 +1,10 @@
+JOJO'S KART - version Windows
+
+1. Clic droit sur le zip, puis « Extraire tout ».
+2. Lance « Jojos Kart.exe ».
+3. Si Windows affiche « Éditeur inconnu » : « Informations complémentaires », puis « Exécuter quand même ».
+
+Le jeu est contenu dans le fichier et marche sans internet. Internet ne sert qu'au mode En ligne.
+Il s'affiche avec Microsoft Edge, déjà présent dans Windows 10 et 11 (ou Chrome).
+Plein écran : F11. Pour fermer : menu Quitter, ou Alt+F4.
+Graphismes : réglés sur Ultra. Si l'image saccade, le jeu s'allège tout seul ; sinon Options > Graphismes.
