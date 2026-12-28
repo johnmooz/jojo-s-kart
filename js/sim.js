@@ -1,8 +1,8 @@
 // Moteur de course (sans affichage) : conduite, objets, adversaires, classement
 import {PILOTES,VEHICULES,OBJETS,TIRAGE,TIRAGE_BATAILLE,POINTS} from './data.js';
 import {borne,ecart} from './piste.js';
-const G=27;
-export const VITESSES=[{nom:'Tranquille',f:.84,ia:-.075,desc:'50 cc'},{nom:'Normal',f:1,ia:-.035,desc:'100 cc'},{nom:'Rapide',f:1.14,ia:0,desc:'150 cc'}];
+const G=27,REAP=1.5; // REAP : secondes avant le retour d'une caisse
+export const VITESSES=[{nom:'Tranquille',f:.84,ia:-.075,desc:'50 cc'},{nom:'Normal',f:1,ia:-.035,desc:'100 cc'},{nom:'Rapide',f:1.14,ia:0,desc:'150 cc'},{nom:'Fou furieux',f:1.29,ia:.005,desc:'200 cc'},{nom:'Reverse',f:1.14,ia:0,desc:'Reverse',rev:true}];
 
 export function stats(p,v){const P=PILOTES[p],V=VEHICULES[v],r={};for(const k of['v','a','m','p','t'])r[k]=borne(V.s[k]+P.b[k]*.75,.5,11);return r}
 
@@ -121,7 +121,7 @@ export class Course{
     // dangers
     if(!(k.fusee>0))for(const g of M.dangers){const p=M.danger(g,this.t);if(!p.on)continue;const dx=k.x-p.x,dz=k.z-p.z,r=g.m==='taxi'||g.m==='wagonnet'?2.3:g.m==='pilon'||g.m==='vache'?2:1.6;if(dx*dx+dz*dz<r*r&&Math.abs(k.y-p.y)<2.2){if(this.touche(k,g.k==='traffic'||g.k==='hop'?'explose':'choc'))this.e('danger',k,{m:g.m})}}
     // caisses
-    for(const b of M.boites)if(b.t<=0){const dx=k.x-b.x,dz=k.z-b.z;if(dx*dx+dz*dz<4.6&&Math.abs(k.y-b.y)<2.6){b.t=4;this.e('caisse',k,{b});const dbl=k.trait==='double';if(!k.obj&&!(k.roul>0)&&!k.fini){k.roul=1.5}else if(dbl&&!k.obj2&&!(k.roul2>0)&&!k.fini)k.roul2=1.5}}
+    for(const b of M.boites)if(b.t<=0){const dx=k.x-b.x,dz=k.z-b.z;if(dx*dx+dz*dz<4.6&&Math.abs(k.y-b.y)<2.6){b.t=REAP;this.e('caisse',k,{b});const dbl=k.trait==='double';if(!k.obj&&!(k.roul>0)&&!k.fini){k.roul=1.5}else if(dbl&&!k.obj2&&!(k.roul2>0)&&!k.fini)k.roul2=1.5}}
     if(k.roul>0){k.roul-=dt;if(e.ob&&!k.pv.ob&&k.roul<1)k.roul=0;if(k.roul<=0){k.obj=this.tire(k);k.nb=OBJETS[k.obj].n;this.e('objet',k,{o:k.obj})}}
     else if(e.ob&&!k.pv.ob&&k.obj&&!k.spin&&!(k.fusee>0))this.utilise(k,e.ar);
     if(k.roul2>0){k.roul2-=dt;if(k.roul2<=0){k.obj2=this.tire(k);k.nb2=OBJETS[k.obj2].n;if(k.obj)this.e('objet',k,{o:k.obj2})}}
@@ -162,7 +162,7 @@ export class Course{
     const k=this.karts[m.n];if(!k||!k.loin)return;const ev=(t,o)=>this.evx.push({...o,t,k});
     if(m.e==='utilise'){if(k.mort)return;const sv=[k.x,k.z,k.cap,k.v,k.y];[k.x,k.z,k.cap,k.v,k.y]=m.p;this.monde.sol_(k);k.obj=m.o;k.nb=1;const n=this.ev.length;this.utilise(k,m.ar,m);this.evx.push(...this.ev.splice(n));k.obj=null;[k.x,k.z,k.cap,k.v,k.y]=sv;this.monde.sol_(k)}
     if(m.e==='touche'){k.spin=k.spinT=m.d;k.spinK=m.ty;k.der=0;k.boost=0;const par=m.par==null?null:this.karts[m.par];if(this.mode==='bataille'&&m.ty!=='orage'&&par&&par!==k)par.touches++;if(m.eid){this.tirs=this.tirs.filter(s=>s.id!==m.eid);this.pieges=this.pieges.filter(s=>s.id!==m.eid)}ev('touche',{type:m.ty,par})}
-    if(m.e==='caisse'){const b=this.monde.boites[m.b];if(b){b.t=4;ev('caisse',{b})}}
+    if(m.e==='caisse'){const b=this.monde.boites[m.b];if(b){b.t=REAP;ev('caisse',{b})}}
     if(m.e==='elimine'&&!k.mort){k.mort=Math.max(.01,this.t);k.vies=0;ev('elimine',{})}
     if(m.e==='arrivee'&&!k.fini){k.fini=m.tps;k.best=m.best;this.finis.push(k);ev('arrivee',{})}
     if(m.e==='pop'){k.bulle=0;ev('pop',{})}if(m.e==='pose')ev('pose',{f:m.f});if(m.e==='chute')ev('chute',{})}

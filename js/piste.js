@@ -24,10 +24,12 @@ function spline(P,sub=40){
 }
 function lisse(a,r,fois=1){const n=a.length;for(let f=0;f<fois;f++){const b=Float32Array.from(a);for(let i=0;i<n;i++){let s=0;for(let k=-r;k<=r;k++)s+=b[(i+k+n)%n];a[i]=s/(2*r+1)}}return a}
 
+// même circuit parcouru en sens inverse (même ligne de départ)
+export const envers=d=>({...d,rev:1,p:[d.p[0],...d.p.slice(1).reverse()]});
 export class Piste{
   constructor(def){
     this.def=def;this.hw=def.hw;this.genre='piste';
-    const D=spline(def.p),m=D.length;let L=0;const cum=[0];
+    const D=spline(def.p.map(q=>[q[0]*(def.ech||1),q[1]*(def.ech||1),q[2]])),m=D.length;let L=0;const cum=[0];
     for(let i=0;i<m;i++){const a=D[i],b=D[(i+1)%m];L+=Math.hypot(b[0]-a[0],b[1]-a[1]);cum.push(L)}
     const N=this.N=Math.round(L/PAS);this.L=L;this.pas=L/N;
     const x=this.x=new Float32Array(N),y=this.y=new Float32Array(N),z=this.z=new Float32Array(N);
@@ -75,10 +77,10 @@ export class Piste{
       if(g){for(let k=0;k<Math.ceil(g/this.pas);k++)this.trou[(i+4+k)%N]=1;this.turbos.push({i:(i-7+N)%N,d:0,w:def.hw*.75,n:2})}
     }
     // portions sans barrière
-    for(let v=0;v<(def.vide||0);v++){const[i]=meilleur(4,-9,9,i=>this.pont[i]?1:0);if(i<0)break;const q=Math.round(N*.028)+3;pris.push([i,q-6]);for(let k=-q;k<=q;k++){const j=(i+k+N)%N;if(!this.pont[j])this.vide[j]=1}}
-    for(let v=0;v<(def.boost||0);v++){const[i]=meilleur(9,-3,14,i=>loinDe(this.turbos,i,N*.12));if(i<0)break;pris.push([i,5]);const c=(v%3-1)*def.hw*.45;this.turbos.push({i,d:c,w:def.hw*.28,n:1})}
+    for(let v=0;v<(def.vide||0);v++){const[i]=meilleur(4,-9,9,i=>this.pont[i]?1:0);if(i<0)break;const q=Math.round(N*.028)+3;pris.push([i,q-6]);for(let k=-q;k<=q;k++){const j=(i+k+N)%N;if(!this.pont[j]&&!this.rampes.some(r=>(j-r.i+N)%N<46))this.vide[j]=1}}// barrières à la réception des tremplins
+    for(let v=0;v<(def.boost||0)+(this.L>1150?1:0);v++){const[i]=meilleur(9,-3,14,i=>loinDe(this.turbos,i,N*.12));if(i<0)break;pris.push([i,5]);const c=(v%3-1)*def.hw*.45;this.turbos.push({i,d:c,w:def.hw*.28,n:1})}
     // caisses à objets réparties
-    const nl=def.lignes||4;
+    const nl=Math.max(def.lignes||4,Math.round(this.L/215));
     for(let l=0;l<nl;l++){const but=(l+.55)/nl*N;let bi=-1,bn=9e9;for(let i=20;i<N-24;i++){const e=Math.abs(i-but);if(e>N/nl*.45||!libre(i,4))continue;const n=e*.02+courb(i,-3,3)*30+(this.trou[i]?99:0);if(n<bn){bn=n;bi=i}}
       if(bi<0)continue;pris.push([bi,4]);for(let k=0;k<5;k++)this.boites.push({i:bi,d:(k-2)*def.hw*.36,t:0})}
     const zone=(type,n,q)=>{for(let v=0;v<n;v++){let i=-1;for(let e=0;e<80;e++){const c=10+Math.floor(rnd()*(N-40));if(libre(c,q)&&!this.trou[c]){i=c;break}}if(i<0)return;pris.push([i,2]);this.flaques.push({i,q,type,d:type===2?(rnd()-.5)*def.hw:0,r:type===2?def.hw*.42:0});if(type===1)for(let k=-q;k<=q;k++)this.sol[(i+k+N)%N]=1}};

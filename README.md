@@ -4,6 +4,7 @@ Jeu de course de karts en 3D, à jouer dans le navigateur : https://johnmooz.git
 
 - 10 pilotes, 15 véhicules (karts, motos, tracteur, baignoire, soucoupe…), chacun avec sa particularité
 - 16 circuits en 4 coupes ; la Coupe Cosmos s'ouvre après un podium dans les 3 premières
+- 50, 100 et 150 cc ; finir les 4 coupes sur le podium dans ces trois vitesses débloque 200 cc et Reverse (circuits à l'envers)
 - Grand Prix (points et podium), entraînement contre la montre ou avec adversaires, bataille de ballons dans 3 arènes
 - En ligne jusqu'à 8 joueurs, gratuit et sans compte : l'hôte crée la partie et partage un code de 4 lettres ou un lien (Grand Prix, course simple, bataille, ordinateurs en option)
 - 13 objets, une musique par circuit, bruitages synthétisés
