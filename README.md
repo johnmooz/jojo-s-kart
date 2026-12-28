@@ -7,7 +7,8 @@ Jeu de course de karts en 3D, à jouer dans le navigateur : https://johnmooz.git
 - 50, 100 et 150 cc ; finir les 4 coupes sur le podium dans ces trois vitesses débloque 200 cc et Reverse (circuits à l'envers)
 - Grand Prix (points et podium), entraînement contre la montre ou avec adversaires, bataille de ballons dans 3 arènes
 - En ligne jusqu'à 8 joueurs, gratuit et sans compte : l'hôte crée la partie et partage un code de 4 lettres ou un lien (Grand Prix, course simple, bataille, ordinateurs en option)
-- 13 objets, une musique par circuit, bruitages synthétisés
+- Pièces à ramasser : un peu plus de vitesse, et des chocs plus courts
+- 24 objets, une musique par circuit, bruitages synthétisés
 - Clavier, manette ou écran tactile ; commandes modifiables dans Options
 
 ## Commandes par défaut

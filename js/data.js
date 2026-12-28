@@ -34,23 +34,34 @@ export const VEHICULES=[
 ];
 
 export const OBJETS={
- banane:{nom:'Peau de banane',ic:'🍌',n:1},
- boule:{nom:'Boule de pétanque',ic:'🎱',n:1},
- boule3:{nom:'Triple boules',ic:'🎱',n:3},
- canard:{nom:'Canard chercheur',ic:'🦆',n:1},
- piment:{nom:'Piment turbo',ic:'🌶️',n:1},
- piment3:{nom:'Triple piment',ic:'🌶️',n:3},
- bulle:{nom:'Bulle bouclier',ic:'🫧',n:1},
- disco:{nom:'Boule disco',ic:'🪩',n:1},
- orage:{nom:"Nuage d'orage",ic:'⛈️',n:1},
- tarte:{nom:'Tarte à la crème',ic:'🥧',n:1},
- baguette:{nom:'Fusée baguette',ic:'🥖',n:1},
- bombe:{nom:'Bombe à confettis',ic:'💣',n:1},
- frelon:{nom:'Frelon royal',ic:'🐝',n:1},
+ banane:{nom:'Peau de banane',ic:'🍌',n:1,txt:"À semer derrière soi : qui roule dessus part en glissade."},
+ boule:{nom:'Boule de pétanque',ic:'🎱',n:1,txt:"Part tout droit et rebondit contre les barrières."},
+ boule3:{nom:'Triple boules',ic:'🎱',n:3,txt:"Trois boules qui tournent autour de toi et te protègent."},
+ canard:{nom:'Canard chercheur',ic:'🦆',n:1,txt:"Suit la piste et fonce sur le kart devant toi."},
+ piment:{nom:'Piment turbo',ic:'🌶️',n:1,txt:"Un bon coup de turbo."},
+ piment3:{nom:'Triple piment',ic:'🌶️',n:3,txt:"Trois turbos à utiliser quand tu veux."},
+ bulle:{nom:'Bulle bouclier',ic:'🫧',n:1,txt:"Encaisse un choc à ta place."},
+ disco:{nom:'Boule disco',ic:'🪩',n:1,txt:"Invincible et plus rapide pendant quelques secondes."},
+ orage:{nom:"Nuage d'orage",ic:'⛈️',n:1,txt:"Rapetisse et ralentit tous les autres."},
+ tarte:{nom:'Tarte à la crème',ic:'🥧',n:1,txt:"Barbouille l'écran de ceux qui sont devant."},
+ baguette:{nom:'Fusée baguette',ic:'🥖',n:1,txt:"Fusée en pilotage automatique pour remonter."},
+ bombe:{nom:'Bombe à confettis',ic:'💣',n:1,txt:"Se lance en cloche et explose en confettis."},
+ frelon:{nom:'Frelon royal',ic:'🐝',n:1,txt:"Va piquer le premier, où qu'il soit."},
+ banane3:{nom:'Triple bananes',ic:'',n:3,txt:"Trois peaux qui tournent autour de toi et te protègent."},
+ canard3:{nom:'Triple canards',ic:'',n:3,txt:"Trois canards chercheurs, à lancer un par un."},
+ faux:{nom:'Faux colis',ic:'',n:1,txt:"Ressemble à un vrai colis… mais c'est un piège."},
+ neige:{nom:'Boules de neige',ic:'',n:5,txt:"Cinq tirs rapides qui font déraper."},
+ frisbee:{nom:'Frisbee',ic:'',n:3,txt:"Touche à l'aller et au retour. Trois lancers."},
+ klaxon:{nom:'Klaxon géant',ic:'',n:1,txt:"Onde de choc : repousse tout ce qui t'entoure, même le frelon."},
+ pie:{nom:'Pie voleuse',ic:'',n:1,txt:"Vole l'objet d'un adversaire et te le rapporte."},
+ cape:{nom:'Cape fantôme',ic:'',n:1,txt:"Invisible : tu traverses karts, pièges et tirs."},
+ ressort:{nom:'Super ressort',ic:'',n:1,txt:"Un bond énorme par-dessus les ennuis, avec une figure possible."},
+ pimentor:{nom:'Piment doré',ic:'',n:1,txt:"Turbo sans fin pendant 6 secondes."},
+ geant:{nom:'Potion de géant',ic:'',n:1,txt:"Tu deviens énorme et tu écrases tout le monde."},
 };
 // poids selon la place : [premier, milieu, dernier]
-export const TIRAGE={banane:[34,8,0],bulle:[26,10,2],boule:[24,14,2],boule3:[4,12,5],canard:[4,18,9],piment:[8,18,8],tarte:[0,9,7],bombe:[0,9,5],piment3:[0,9,24],frelon:[0,3,9],disco:[0,2,16],orage:[0,1,9],baguette:[0,0,17]};
-export const TIRAGE_BATAILLE={banane:18,boule:20,boule3:11,canard:16,piment:9,bulle:9,bombe:13,disco:4};
+export const TIRAGE={banane:[34,8,0],bulle:[26,10,2],boule:[24,14,2],boule3:[4,12,5],canard:[4,18,9],piment:[8,18,8],tarte:[0,9,7],bombe:[0,9,5],piment3:[0,9,24],frelon:[0,3,9],disco:[0,2,16],orage:[0,1,9],baguette:[0,0,17],banane3:[9,8,0],faux:[13,6,0],neige:[6,11,3],frisbee:[0,9,4],canard3:[0,6,9],klaxon:[7,5,2],pie:[0,7,5],cape:[0,6,6],ressort:[5,5,2],pimentor:[0,1,13],geant:[0,1,12]};
+export const TIRAGE_BATAILLE={banane:18,boule:20,boule3:11,canard:16,piment:9,bulle:9,bombe:13,disco:4,banane3:8,faux:8,neige:13,frisbee:12,canard3:6,klaxon:8,pie:6,cape:6,ressort:8,geant:5};
 
 export const COUPES=[
  {id:'croissant',nom:'Coupe Croissant',ic:'🥐',niv:'Facile',c:'#f2a33a',cir:[0,1,2,3]},

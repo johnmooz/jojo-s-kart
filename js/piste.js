@@ -92,6 +92,8 @@ export class Piste{
       this.dangers.push({k,m,i,d:k==='static'?(rnd()<.5?-1:1)*def.hw*(.25+rnd()*.35):k==='stomp'?(v%2?1:-1)*def.hw*.42:0,w:.5+rnd()*.35,ph:rnd()*6.28,amp:def.hw+(def.mg>3?2:-1)});
     }
     for(const b of this.boites){const p=this.pt(b.i,b.d);b.x=p.x;b.z=p.z;b.y=p.y}
+    // pièces : petites files de 5, parfois en diagonale
+    this.pieces=[];const ng=Math.round(this.L/105);for(let g=0;g<ng;g++){const i0=Math.round((g+.5)/ng*N+(rnd()-.5)*12),d0=(rnd()*2-1)*def.hw*.6,pe=(rnd()-.5)*def.hw*.22;for(let k=0;k<5;k++){const i=((i0+k*2)%N+N)%N;let ok=!this.trou[i]&&!this.trou[(i+N-3)%N];for(const r of this.rampes)if((i-r.i+N+2)%N<r.len+14)ok=false;for(const b of this.boites)if(Math.min((i-b.i+N)%N,(b.i-i+N)%N)<4)ok=false;if(!ok)continue;const d=borne(d0+pe*k,-def.hw+1.5,def.hw-1.5),p=this.pt(i,d);this.pieces.push({i,d,x:p.x,y:p.y,z:p.z,t:0})}}
   }
   // position d'un danger à l'instant t
   danger(g,t){
@@ -143,6 +145,7 @@ export class Arene{
     const bt=def.id==='podium'?[]:def.id==='village'?[[0,20],[0,-20],[20,0],[-20,0],[36,24],[-36,24],[36,-24],[-36,-24],[24,38],[-24,38],[24,-38],[-24,-38],[6,6],[-6,-6]]:def.id==='banquise'?[[-24,8],[-24,-8],[24,8],[24,-8],[0,30],[0,-30],[10,10],[-10,-10],[40,20],[-40,20],[40,-20],[-40,-20],[14,40],[-14,-40]]:[[0,22],[0,-22],[10,22],[-10,-22],[0,0],[14,0],[-14,0],[36,12],[-36,12],[36,-12],[-36,-12],[20,38],[-20,38],[20,-38],[-20,-38]];
     for(const[x,z]of bt)this.boites.push({x,z,y:this.h(x,z),t:0});
     for(const[x,z,c]of def.id==='podium'?[]:def.id==='toits'?[[-40,0,0],[40,0,Math.PI]]:[[-42,0,0],[42,0,Math.PI],[0,42,-Math.PI/2],[0,-42,Math.PI/2]])this.turbos.push({x,z,cap:c,w:2.6,n:1});
+    this.pieces=[];if(def.id!=='podium')for(let i=0;i<20;i++){const a=i/20*Math.PI*2,r=T*(i%2?.62:.9),x=Math.sin(a)*r,z=Math.cos(a)*r;if(this.h(x,z)===0)this.pieces.push({x,z,y:0,i:0,d:0,t:0})}
     this.bb=[-T,T,-T,T];
   }
   h(x,z){let y=0;for(const b of this.blocs)if(Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2)y=Math.max(y,b.h);
