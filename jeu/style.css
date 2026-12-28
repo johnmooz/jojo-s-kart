@@ -12,7 +12,7 @@ h1,h2,.gros{font-family:Lilita,sans-serif;font-weight:400;line-height:1}
 #voile.on{opacity:1}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 /* --- accueil --- */
-.accueil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u)*2.2);padding:calc(var(--u)*3) calc(var(--u)*5);background:linear-gradient(100deg,rgba(22,20,43,.72) 0,rgba(22,20,43,.42) 34%,transparent 58%)}
+.accueil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u)*2.2);padding:calc(var(--u)*3) calc(var(--u)*5 + var(--sr)) calc(var(--u)*3) calc(var(--u)*5 + var(--sl));background:linear-gradient(100deg,rgba(22,20,43,.72) 0,rgba(22,20,43,.42) 34%,transparent 58%)}
 .logo{font-family:Lilita;color:var(--citron);line-height:.8;font-size:calc(var(--u)*15);letter-spacing:-.01em;transform:rotate(-4deg);transform-origin:0 50%;text-shadow:0 .055em 0 var(--tomate),0 .11em 0 var(--encre)}
 .logo b{display:block;color:#fff;font-weight:400;font-size:1.32em;margin-left:.34em}
 .plaques{display:flex;flex-direction:column;gap:calc(var(--u)*.9);align-items:flex-start;margin-top:calc(var(--u)*1.2)}
