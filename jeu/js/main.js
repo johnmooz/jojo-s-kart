@@ -281,8 +281,8 @@ function parti(i){if(!NT)return;const j=NT.js.find(q=>q.id===i);NT.js=NT.js.filt
 setInterval(()=>{if(R.on&&R.hote&&NT&&NT.pretes&&!NT.go)essaiGo()},1000);
 
 // ---------- records en ligne (tableau commun des jeux) ----------
-let hsOk=null;const enProd=location.hostname==='johnmooz.github.io';
-function hs(){if(!enProd)return Promise.resolve(null);return hsOk||(hsOk=new Promise(r=>{const s=document.createElement('script');s.src='https://johnmooz.github.io/news/scores.js';s.onload=()=>{try{HighScore.init({jeu:'jojos-kart',titre:"Jojo's Kart",page:'https://johnmooz.github.io/jojo-s-kart/',plusGrandEstMieux:false,unite:' s',decimales:2,position:'aucun',mode:'accueil'});r(HighScore)}catch(e){r(null)}};s.onerror=()=>r(null);document.head.append(s)}))}
+let hsOk=null;const enProd=location.hostname==='johnmooz.github.io'||['android','quest','ios','win'].includes(APP);
+function hs(){if(!enProd)return Promise.resolve(null);return hsOk||(hsOk=new Promise(r=>{const s=document.createElement('script');s.src='https://johnmooz.github.io/news/scores.js';s.onload=()=>{try{HighScore.init({jeu:'jojos-kart',titre:"Jojo's Kart",page:'https://johnmooz.github.io/jojo-s-kart/',plusGrandEstMieux:false,unite:' s',decimales:2,position:'aucun',mode:'accueil'});r(HighScore)}catch(e){r(null)}};s.onerror=()=>{hsOk=null;s.remove();r(null)};document.head.append(s)}))}
 async function enLigne(n,m){const el=$('#enligne');const H=await hs();if(!H||!el)return;try{await H.setMode(CIRCUITS[n].nom+' · '+VITESSES[S.classe].nom);const r=await H.envoyer(S.nom,Math.round(m.fini*100)/100,undefined,PILOTES[S.pil].nom+' – '+VEHICULES[S.veh].nom);const L=H.top5();if(!el.isConnected)return;el.innerHTML=(r?`<span class="deb" style="align-self:flex-start">${r===1?'Record du circuit !':ordt(r)+' du top 5'}</span>`:'')+L.map((q,i)=>`<span>${i+1}. ${ech(q.joueur)} — ${fmt(+q.score)}</span>`).join('')}catch(e){}}
 
 // ---------- boucle ----------
