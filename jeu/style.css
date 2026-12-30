@@ -134,6 +134,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .bt.pt{font-size:calc(var(--u)*2.35)}
 .choix.objs{grid-template-columns:repeat(6,1fr)}.choix.enns{grid-template-columns:repeat(4,1fr)}.objs .carte{font-size:calc(var(--u)*1.45)}.objs .carte span{white-space:normal;line-height:1.05;min-height:2.1em;display:flex;align-items:center;justify-content:center;text-align:center}
 .coche .carte::after{content:'✓';position:absolute;top:calc(var(--u)*.4);right:calc(var(--u)*.4);width:calc(var(--u)*2.4);height:calc(var(--u)*2.4);border-radius:50%;background:var(--menthe);color:#fff;font:400 calc(var(--u)*1.8)/calc(var(--u)*2.4) Lilita;text-align:center}.coche .carte.non{background:#8d96c9}.coche .carte.non img{opacity:.35;filter:grayscale(1)}.coche .carte.non::after{content:'';background:#ffffff55}
+.regle{color:#dfe5ff;font-weight:600;font-size:calc(var(--u)*2);margin:calc(var(--u)*-.6) 0}.regle.vu{color:var(--citron);animation:secoue .4s}@keyframes secoue{25%{transform:translateX(-.5em)}75%{transform:translateX(.5em)}}
 .lieu b{color:var(--citron)}
 @media (orientation:portrait){.vits{grid-template-columns:1fr;align-items:stretch}.vit{height:auto}.vit b{font-size:calc(var(--u)*5)}.corps.salon{flex-direction:column}.salon>.col{flex:none!important}
  .tac .hvit{display:none}.tete{gap:calc(var(--u)*1);flex-wrap:wrap}.tete .bt{font-size:calc(var(--u)*2.4)}.tete h2{font-size:calc(var(--u)*3.6)!important}

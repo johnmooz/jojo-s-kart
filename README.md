@@ -17,7 +17,7 @@ Jeu de course de karts en 3D. Page de présentation avec tous les liens : https:
 - En ligne jusqu'à 8 joueurs, gratuit et sans compte : l'hôte crée la partie et partage un code de 4 lettres ou un lien (Grand Prix, course simple, bataille, ordinateurs en option)
 - Deux objets en réserve ; banane, faux cadeau, boule de neige et canard se tiennent derrière le kart, et se lancent devant ou derrière
 - 8 sortes d'ennemis sur la route (plante carnivore, crache-feu, crache-glace, bidon à huile, Gloupi, tornade, geysers, tentacule), que les tirs assomment ; on peut les retirer
-- Menu « Armes et objets » qui explique chaque objet et chaque ennemi ; choix des objets avant une course
+- Menu « Armes et objets » qui explique chaque objet et chaque ennemi ; choix des objets avant une course (en Grand Prix, seulement pour une coupe déjà gagnée en or à cette vitesse)
 - Présentation filmée de chaque circuit, feu tricolore au départ, podium mis en scène
 - Pièces à ramasser : un peu plus de vitesse, et des chocs plus courts
 - 24 objets, une musique par circuit, bruitages synthétisés
