@@ -2,7 +2,7 @@
 import {PILOTES,VEHICULES,OBJETS,TIRAGE,TIRAGE_BATAILLE,POINTS} from './data.js';
 import {borne,ecart} from './piste.js';
 export const PMAX=10,PDEP=3; // pièces : maximum et départ
-const PERTE={glisse:3,choc:3,explose:5,orage:2,neige:1};
+const PERTE={huile:2,feu:3,glace:2,croque:2,tornade:2,geyser:2,glisse:3,choc:3,explose:5,orage:2,neige:1};
 const G=27,REAP=1.5; // REAP : secondes avant le retour d'une caisse
 // objets multiples : ils tournent autour du kart et arrêtent les tirs
 export const ORBITE={boule3:'boule',banane3:'banane',canard3:'canard'};
@@ -37,6 +37,7 @@ export class Course{
       else{const P=this.monde,q=o.grille?o.grille[n]:n,i=P.N-5-q*2.6,p=P.pt(i,(q%2?1:-1)*P.hw*.42);Object.assign(k,{x:p.x,y:p.y,z:p.z,cap:p.cap,m:p.cap,i});k.tour=-1;k.rang=q+1}
       this.monde.sol_(k);k.y=k.gy;k.prog=(k.tour*(this.monde.N||0))+k.i;k.surI=k.i});
     this.classe_();
+    this.choix=o.choix&&o.choix.length?o.choix:null;this.choixMoi=!!o.choixMoi;this.enn=o.ennemis!==false&&this.mode!=='bataille'?this.monde.ennemis:[];for(const g of this.enn)g.ko=0;this.EE=[];this.EP=[];
   }
   e(t,k,o){this.ev.push({...o,t,k})}
   classe_(){
@@ -45,11 +46,11 @@ export class Course{
     this.ordre.forEach((k,i)=>k.rang=i+1);
   }
   pas(dt,ent){
-    this.ev=this.evx;this.evx=[];const av=this.t;this.t+=dt;const t=this.t;
+    this.ev=this.evx;this.evx=[];const av=this.t;this.t+=dt;const t=this.t;this.vifs(t);
     for(const[c,n]of[[-3.2,1],[-1.2,2]])if(av<c&&t>=c)this.e('bip',null,{n});
     if(av<0&&t>=0){this.e('go');for(const k of this.karts){k.t0=0;if(k.loin)continue;const pr=k.pre||0;if(k.humain){if(pr>.05&&pr<=1.3){this.turbo(k,k.trait==='depart'?2.6:1.3,'depart')}else if(pr>1.9){k.spin=k.spinT=.9;k.spinK='cale';this.e('cale',k)}}else if(this.rnd()<.45+this.cl.ia*3)this.turbo(k,.9,'depart')}}
     for(const k of this.karts){
-      if(k.mort)continue;if(k.loin){if(t>=0)this.suit(k,dt);else k.freq=.4;continue}
+      if(k.mort)continue;if(k.loin){if(t>=0){this.suit(k,dt);if(k.star>0||k.geant>0)this.croise(k)}else k.freq=.4;continue}
       let e=k.humain&&!k.fini&&!k.auto?ent:this.pense(k,dt);
       if(t<0){if(k.humain){k.pre=ent.av&&!ent.auto?(k.pre||0)+dt:0;k.freq=ent.av?.6:0}else k.freq=.3+.3*Math.sin(t*9+k.n);continue}
       this.conduire(k,e,dt);
@@ -58,12 +59,19 @@ export class Course{
     if(this.mode==='bataille')this.finBataille();
     this.classe_();
   }
+  // ennemis : état à cet instant (EE) et un peu plus tard, pour les ordinateurs qui les évitent (EP)
+  vifs(t){const M=this.monde;this.enn.forEach((g,j)=>{const ko=g.ko>t;this.EE[j]=ko?null:M.ennemi(g,t);this.EP[j]=ko?null:M.ennemi(g,t+.55)})}
+  assomme(j,par){const g=this.enn[j],o=this.EE[j];if(!o)return;g.ko=this.t+9;this.EE[j]=null;if(par&&!par.loin)par.pc=Math.min(PMAX,par.pc+2);this.e('ko',null,{g,par,x:o.x,y:o.y,z:o.z})}
+  croise(k){if(k.fusee>0||k.cape>0)return;for(let j=0;j<this.enn.length;j++){const o=this.EE[j];if(!o)continue;let dx=k.x-o.x,dz=k.z-o.z;if(dx*dx+dz*dz>1600)continue;
+      if((k.star>0||k.geant>0)&&this.enn[j].m!=='jet'&&dx*dx+dz*dz<7*k.taille){this.assomme(j,k);continue}
+      if(k.loin)continue;for(const h of o.H){dx=k.x-h.x;dz=k.z-h.z;const r=h.r+.55*k.taille;if(dx*dx+dz*dz>r*r||k.y-h.y>h.h||k.y-h.y<-1.6||h.sol&&!k.sol)continue;const ob=k.obj;
+        if(this.touche(k,h.ty)){if(h.ty==='tornade'||h.ty==='geyser'){k.vy=h.ty==='tornade'?12:10;k.sol=false;k.air=0;k.rampe=0}if(h.ty==='croque'){k.vy=8;k.sol=false;k.air=0;k.rampe=0;if(ob&&k.obj){k.obj=null;k.nb=0}}this.e('ennemi',k,{m:this.enn[j].m,ty:h.ty,perdu:h.ty==='croque'&&!!ob})}break}}}
   turbo(k,d,src){if(k.trait==='turbo')d*=1.35;k.boost=Math.max(k.boost,d);this.e('turbo',k,{src})}
   touche(k,type,par){// renvoie true si touché
     if(k.loin)return false;
     if(k.inv>0||k.star>0||k.geant>0||k.cape>0||k.fusee>0||k.chute>0||k.fini&&this.mode!=='bataille'&&k.humain||k.mort)return false;
     if(k.bulle>0){k.bulle=0;k.inv=.6;this.e('pop',k);return false}
-    let d={glisse:1.05,choc:1.25,explose:1.7,orage:.8,neige:.6}[type]||1;if(k.trait==='savon')d*=.5;
+    let d={huile:1,feu:1.15,glace:1.15,croque:1.35,tornade:1.35,geyser:1.2,glisse:1.05,choc:1.25,explose:1.7,orage:.8,neige:.6}[type]||1;if(k.trait==='savon')d*=.5;
     // assez de pièces pour payer : choc amorti ; poches vides : choc plus long
     const pr=PERTE[type]||3,perd=Math.min(pr,k.pc);d*=k.pc>=pr?.68:k.pc>0?.9:1.12;k.pc-=perd;if(perd)this.e('perte',k,{n:perd});
     k.spin=k.spinT=d;k.spinK=type;k.der=0;k.ch=0;k.boost=0;k.inv=d+1.4;if(type==='explose'){k.vy=9;k.sol=false}if(k.trait==='reprise')k.rep=1;
@@ -138,6 +146,7 @@ export class Course{
       if(!arene&&k.s!=='vide'&&!M.vide[Math.floor(k.i)%M.N])k.surI=k.i}
     // dangers
     if(!(k.fusee>0||k.cape>0))for(const g of M.dangers){const p=M.danger(g,this.t);if(!p.on)continue;const dx=k.x-p.x,dz=k.z-p.z;if(g.k==='bond'){if(k.sol&&dx*dx+dz*dz<5.5&&k.v>3){k.vy=11.5;k.sol=false;k.rampe=1;k.air=0;k.fig=0;k.hop=0;k.arme=0;k.der=0;this.e('bond',k,{g})}continue}const r=g.m==='taxi'||g.m==='wagonnet'?2.3:g.m==='pilon'||g.m==='vache'?2:1.6;if(dx*dx+dz*dz<r*r&&Math.abs(k.y-p.y)<2.2){if(this.touche(k,g.k==='traffic'||g.k==='hop'?'explose':'choc'))this.e('danger',k,{m:g.m})}}
+    this.croise(k);
     // pièces
     if(k.pc<PMAX&&!k.fini)for(const b of M.pieces)if(b.t<=0){const dx=k.x-b.x;if(dx>2.2||dx<-2.2)continue;const dz=k.z-b.z;if(dx*dx+dz*dz<3.2*k.taille&&Math.abs(k.y-b.y)<2.2){b.t=6;k.pc++;this.e('piece',k,{b});if(k.pc>=PMAX)break}}
     // caisses
@@ -203,7 +212,8 @@ export class Course{
       const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,ex=R-d,mt=p.masse+q.masse,fp=q.masse/mt,fq=p.masse/mt;if(!p.loin){p.x-=nx*ex*fp;p.z-=nz*ex*fp}if(!q.loin){q.x+=nx*ex*fq;q.z+=nz*ex*fq}
       const rv=(Math.sin(p.m)*p.v-Math.sin(q.m)*q.v)*nx+(Math.cos(p.m)*p.v-Math.cos(q.m)*q.v)*nz;if(rv>0){const j=Math.min(9,rv*.7+2.2);if(!p.loin){p.kx-=nx*j*fp*1.4;p.kz-=nz*j*fp*1.4}if(!q.loin){q.kx+=nx*j*fq*1.4;q.kz+=nz*j*fq*1.4}if(!(p.cc>this.t)){this.e('choc',p,{q,f:rv});p.cc=this.t+.3}}}}
   // ---- objets
-  tire(k){let T;if(this.mode==='bataille'){T={...TIRAGE_BATAILLE}}else{const n=this.karts.length;let f=n>1?(k.rang-1)/(n-1):.4;if(k.trait==='chance')f=Math.min(1,f+.2);T={};for(const o in TIRAGE){const[a,b,c]=TIRAGE[o];T[o]=f<.5?a+(b-a)*f*2:b+(c-b)*(f-.5)*2}if(this.t<25){T.orage=0;T.frelon=0;T.baguette=0}if(n===1)return'piment';if(this.tirs.some(s=>s.k==='frelon'))T.frelon=0}
+  tire(k){let T;if(this.mode==='bataille'){T={...TIRAGE_BATAILLE}}else{const n=this.karts.length;let f=n>1?(k.rang-1)/(n-1):.4;if(k.trait==='chance')f=Math.min(1,f+.2);T={};for(const o in TIRAGE){const[a,b,c]=TIRAGE[o];T[o]=f<.5?a+(b-a)*f*2:b+(c-b)*(f-.5)*2}if(this.t<25){T.orage=0;T.frelon=0;T.baguette=0}if(n===1&&!this.choix)return'piment';if(this.tirs.some(s=>s.k==='frelon'))T.frelon=0}
+    if(this.choix&&(!this.choixMoi||k.humain)){const Q={};for(const o of this.choix)if(o!=='frelon'||T.frelon!==0||this.choix.length===1)Q[o]=(T[o]||0)*.6+8;T=Q}
     let s=0;for(const o in T)s+=T[o];let r=this.rnd()*s;for(const o in T){r-=T[o];if(r<=0)return o}return'banane'}
   utilise(k,ar,f){k.tient=0;const o=k.obj,M=this.monde,idu=f?f.id:k.n*100000+(k.cpt=(k.cpt||0)+1);let cib=null;const vise=q=>cib=f?(f.cib==null?null:this.karts[f.cib]):q;const sx=Math.sin(k.cap),sz=Math.cos(k.cap);
     const arr=ar;if((o==='banane'||o==='banane3'||o==='faux')&&ar)ar=2;const tir=(t,o2)=>this.tirs.push({id:idu,k:t,par:k,x:k.x+sx*(arr?-2.4:2.4),z:k.z+sz*(arr?-2.4:2.4),y:k.y+.5,i:k.i,d:k.d,cap:k.cap+(arr?Math.PI:0),t:0,...o2});
@@ -230,6 +240,9 @@ export class Course{
     for(const b of M.boites)if(b.t>0)b.t-=dt;for(const b of M.pieces)if(b.t>0)b.t-=dt;
     for(const p of this.pieges){p.t+=dt;for(const k of this.karts){if(k===p.par&&p.t<.8||k.mort||k.fusee>0||k.cape>0)continue;const dx=k.x-p.x,dz=k.z-p.z;if(dx*dx+dz*dz<(p.k==='faux'?4:2.6)*k.taille&&Math.abs(k.y-p.y)<1.4){p.mort=1;if(k.trait==='ecrase'&&p.k!=='faux'){this.e('ecrase',k);break}this.eid=p.id;this.touche(k,p.k==='faux'?'choc':'glisse',p.par);this.eid=0;break}}}
     for(const s of this.tirs){s.t+=dt;
+      // un tir bien placé assomme un ennemi
+      if(this.enn.length&&s.k!=='lob'&&s.k!=='frelon')for(let j=0;j<this.enn.length;j++){const o=this.EE[j];if(!o||this.enn[j].m==='jet'||this.enn[j].m==='tornade')continue;const c=[[o.x,o.z]];if(o.e>.5)c.push([o.cx,o.cz]);if(c.some(([x,z])=>(s.x-x)**2+(s.z-z)**2<4.4)){this.assomme(j,s.par);if(s.k==='bombe')s.t=99;else if(s.k!=='frisbee')s.mort=1;break}}
+      if(s.mort)continue;
       if(s.k==='lob'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(s.s==='vide'?s.y<-40:s.y<=s.gy){s.mort=1;if(s.s!=='vide')this.pieges.push({id:s.id,k:s.pose||'banane',x:s.x,z:s.z,y:s.gy,par:s.par,t:0})}continue}
       if(s.k==='bombe'){s.x+=Math.sin(s.cap)*s.v*dt;s.z+=Math.cos(s.cap)*s.v*dt;s.vy-=G*dt;s.y+=s.vy*dt;M.sol_(s);if(!ar)M.mur(s);if(s.s!=='vide'&&s.y<=s.gy+.5){s.y=s.gy+.5;s.vy=0;s.v*=Math.exp(-4*dt)}let b=s.t>s.vie;if(s.t>.35)for(const k of this.karts)if(k!==s.par&&!k.mort&&Math.hypot(k.x-s.x,k.z-s.z)<2.4&&Math.abs(k.y-s.y)<2)b=true;if(b){s.mort=1;this.explose(s.x,s.y,s.z,7.5,s.par)}if(s.y<-60)s.mort=1;continue}
       if(s.k==='frelon'){const c=s.cible;if(!c||c.mort){s.mort=1;continue}const dx=c.x-s.x,dz=c.z-s.z,L=Math.hypot(dx,dz);if(L<26||s.proche){s.proche=(s.proche||0)+dt;const sp=Math.max(s.v*.6,c.v+18);if(L<2.5||s.proche>3){s.mort=1;this.explose(c.x,c.y,c.z,6.5,s.par);continue}s.x+=dx/L*sp*dt;s.z+=dz/L*sp*dt;s.y+=(c.y+1+Math.min(7,L*.4)-s.y)*Math.min(1,dt*6);s.cap=Math.atan2(dx,dz);if(c===this.moi)this.alerte=.2}else{const p=M.pt(M.loc(s)+6,0);const a=Math.atan2(p.x-s.x,p.z-s.z);s.cap=a;s.x+=Math.sin(a)*s.v*dt;s.z+=Math.cos(a)*s.v*dt;s.y+=(p.y+6-s.y)*Math.min(1,dt*4)}M.loc(s);if(s.t>s.vie)s.mort=1;continue}
@@ -271,6 +284,7 @@ export class Course{
     if(a.vigil===undefined)a.vigil=.55+this.rnd()*.4+this.cl.ia*2;
     for(const p of this.pieges)if((p.id*7+k.n*3)%10<a.vigil*10)evite(p.x,p.z,1.2);
     for(const g of M.dangers){const p=M.danger(g,this.t+.4);if(g.k!=='bond'&&(g.k==='stomp'||g.k==='static'||p.on))evite(p.x,p.z,1.8)}
+    if(this.enn.length){const na=Math.floor(this.t/6);for(let j=0;j<this.enn.length;j++){const o=this.EP[j];if(!o||((j*5+k.n*3+na)%10)>=a.vigil*10)continue;const dx=o.x-k.x,dz=o.z-k.z;if(dx*dx+dz*dz<2500)for(const h of o.H)evite(h.x,h.z,h.r*.8)}}
     // trou devant : on se recentre
     for(let j=2;j<18;j++)if(M.trou[Math.floor(i+j)%N]){lat=borne(k.d*.5,-hw*.5,hw*.5);break}
     const lim=Math.min(hw-1.2,hw);lat=borne(lat,-lim,lim);a.lat+=(lat-a.lat)*Math.min(1,dt*3.2);if(k.tarte>0)a.lat+=Math.sin(this.t*5+k.n)*dt*9;

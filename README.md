@@ -16,6 +16,8 @@ Jeu de course de karts en 3D. Page de présentation avec tous les liens : https:
 - Grand Prix (points et podium), entraînement seul contre la montre ou avec 3, 6 ou 9 ordinateurs, bataille de ballons dans 3 arènes
 - En ligne jusqu'à 8 joueurs, gratuit et sans compte : l'hôte crée la partie et partage un code de 4 lettres ou un lien (Grand Prix, course simple, bataille, ordinateurs en option)
 - Deux objets en réserve ; banane, faux cadeau, boule de neige et canard se tiennent derrière le kart, et se lancent devant ou derrière
+- 8 sortes d'ennemis sur la route (plante carnivore, crache-feu, crache-glace, bidon à huile, Gloupi, tornade, geysers, tentacule), que les tirs assomment ; on peut les retirer
+- Menu « Armes et objets » qui explique chaque objet et chaque ennemi ; choix des objets avant une course
 - Présentation filmée de chaque circuit, feu tricolore au départ, podium mis en scène
 - Pièces à ramasser : un peu plus de vitesse, et des chocs plus courts
 - 24 objets, une musique par circuit, bruitages synthétisés
@@ -40,7 +42,7 @@ Astuces : garder le dérapage pour charger un turbo (bleu, orange, rose), sauter
 ## Fichiers
 
 - `index.html` : page de présentation ; `captures/` : ses images
-- `jeu/` : le jeu, sans étape de construction. `js/data.js` contient les pilotes, véhicules, coupes et circuits ; `js/sim.js` la conduite et les adversaires ; `js/monde.js` et `js/themes.js` les décors ; `js/image.js` les effets d'image (Haute et Ultra) ; `js/vr.js` la réalité virtuelle ; `js/reseau.js` la connexion en ligne ; `js/son.js` les musiques et bruitages ; `sw.js` le jeu sans internet
+- `jeu/` : le jeu, sans étape de construction. `js/data.js` contient les pilotes, véhicules, coupes et circuits ; `js/sim.js` la conduite et les adversaires ; `js/ennemis.js` et `js/ennemis3d.js` les ennemis ; `js/monde.js` et `js/themes.js` les décors ; `js/image.js` les effets d'image (Haute et Ultra) ; `js/vr.js` la réalité virtuelle ; `js/reseau.js` la connexion en ligne ; `js/son.js` les musiques et bruitages ; `sw.js` le jeu sans internet
 - `sources/` : applications. Après un changement dans `jeu/`, relancer `sources/windows/construire.sh` et `sources/construire-apk.sh CLE MOT_DE_PASSE`, et augmenter `versionCode` dans les deux `AndroidManifest.xml`. La clé de signature n'est pas dans le dépôt : sans elle, une mise à jour ne s'installe pas par-dessus l'ancienne version.
 
 three.js et PeerJS (licence MIT), polices Lilita One et Fredoka (licence OFL).

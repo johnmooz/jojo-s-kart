@@ -1,4 +1,5 @@
 // Géométrie des circuits (sans affichage) : échantillons tous les 2 m
+import {placeEnnemis,etatEnnemi} from './ennemis.js';
 export const PAS=2;
 export function alea(g){let s=g>>>0||1;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 export const borne=(v,a,b)=>v<a?a:v>b?b:v;
@@ -94,8 +95,10 @@ export class Piste{
     for(const b of this.boites){const p=this.pt(b.i,b.d);b.x=p.x;b.z=p.z;b.y=p.y}
     // pièces : petites files de 5, parfois en diagonale
     this.pieces=[];const ng=Math.round(this.L/105);for(let g=0;g<ng;g++){const i0=Math.round((g+.5)/ng*N+(rnd()-.5)*12),d0=(rnd()*2-1)*def.hw*.6,pe=(rnd()-.5)*def.hw*.22;for(let k=0;k<5;k++){const i=((i0+k*2)%N+N)%N;let ok=!this.trou[i]&&!this.trou[(i+N-3)%N]&&i>3&&i<N-36;for(const r of this.rampes)if((i-r.i+N+2)%N<r.len+14)ok=false;for(const b of this.boites)if(Math.min((i-b.i+N)%N,(b.i-i+N)%N)<4)ok=false;if(!ok)continue;const d=borne(d0+pe*k,-def.hw+1.5,def.hw-1.5),p=this.pt(i,d);this.pieces.push({i,d,x:p.x,y:p.y,z:p.z,t:0})}}
+    this.ennemis=placeEnnemis(this,def,libre,courb);for(const g of this.ennemis)g.eau=!['lave','cratere','forge','fleuve','dragon','mine','tombeau','flipper'].includes(def.id);
   }
   // position d'un danger à l'instant t
+  ennemi(g,t){return etatEnnemi(this,g,t)}
   danger(g,t){
     const N=this.N;
     if(g.k==='traffic'){const i=(g.i+t*4.2)%N,p=this.pt(i,g.d);return{x:p.x,y:p.y,z:p.z,cap:p.cap,on:!this.trou[i|0]&&true}}
@@ -135,7 +138,7 @@ export class Piste{
 export class Arene{
   constructor(def){
     this.def=def;this.genre='arene';const T=this.T=def.id==='banquise'?52:def.id==='toits'?46:48;this.ouvert=def.id==='toits';
-    this.blocs=[];this.pentes=[];this.turbos=[];this.dangers=[];this.boites=[];this.hw=T;
+    this.blocs=[];this.pentes=[];this.turbos=[];this.dangers=[];this.ennemis=[];this.boites=[];this.hw=T;
     const bloc=(x,z,w,d,h,m)=>this.blocs.push({x,z,w,d,h,m});
     const plate=(x,z,w,d,h,L,cotes)=>{bloc(x,z,w,d,h,'plate');for(const c of cotes){// pente vers le bloc
       const v={n:[0,1],s:[0,-1],e:[1,0],o:[-1,0]}[c];this.pentes.push({x:x+v[0]*(w/2+L/2)*(v[0]?1:0),z:z+v[1]*(d/2+L/2)*(v[1]?1:0),vx:v[0],vz:v[1],L,l:9,h})}};
