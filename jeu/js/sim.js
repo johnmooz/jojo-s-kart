@@ -6,6 +6,8 @@ const PERTE={glisse:3,choc:3,explose:5,orage:2,neige:1};
 const G=27,REAP=1.5; // REAP : secondes avant le retour d'une caisse
 // objets multiples : ils tournent autour du kart et arrêtent les tirs
 export const ORBITE={boule3:'boule',banane3:'banane',canard3:'canard'};
+// objets que l'on peut tenir derrière soi en gardant le bouton appuyé
+export const TENABLE=new Set(['banane','faux','boule','canard']);
 export const VITESSES=[{nom:'Tranquille',f:.84,ia:-.075,desc:'50 cc'},{nom:'Normal',f:1,ia:-.035,desc:'100 cc'},{nom:'Rapide',f:1.14,ia:0,desc:'150 cc'},{nom:'Fou furieux',f:1.29,ia:.005,desc:'200 cc'},{nom:'Reverse',f:1.14,ia:0,desc:'Reverse',rev:true}];
 
 export function stats(p,v){const P=PILOTES[p],V=VEHICULES[v],r={};for(const k of['v','a','m','p','t'])r[k]=borne(V.s[k]+P.b[k]*.75,.5,11);return r}
@@ -16,12 +18,12 @@ export class Kart{
     this.vm=(25.6+.5*s.v)*classe.f;this.acc=(7.5+1.15*s.a)*(.7+.3*classe.f);this.man=1.16+.052*s.m;this.masse=.7+.11*s.p;this.hors=.42+.045*s.t;if(this.trait==='terrain')this.hors=.96;
     this.x=this.y=this.z=0;this.cap=0;this.m=0;this.v=0;this.vy=0;this.sol=true;this.i=0;this.d=0;this.s='route';this.gy=0;
     this.dir=0;this.der=0;this.ch=0;this.niv=0;this.boost=0;this.air=0;this.fig=0;this.rampe=0;this.spin=0;this.spinT=1;this.spinK='';this.inv=0;this.star=0;this.mini=0;this.bulle=0;this.fusee=0;this.tarte=0;
-    this.kx=this.kz=0;this.obj=null;this.nb=0;this.obj2=null;this.nb2=0;this.roul=0;this.tour=0;this.prog=0;this.fini=0;this.rang=n+1;this.best=0;this.temps=[];this.t0=0;this.asp=0;this.aspT=0;this.chute=0;this.surI=0;this.sens=0;this.pH=0;
+    this.kx=this.kz=0;this.obj=null;this.nb=0;this.res=[];this.tient=0;this.hop=0;this.arme=0;this.dw=0;this.sensT=0;this.aide=0;this.roul=0;this.tour=0;this.prog=0;this.fini=0;this.rang=n+1;this.best=0;this.temps=[];this.t0=0;this.asp=0;this.aspT=0;this.chute=0;this.surI=0;this.sens=0;this.pH=0;
     this.pc=PDEP;this.cape=0;this.geant=0;this.or=0;this.vies=3;this.touches=0;this.mort=0;this.taille=1;this.pv={};this.freq=0;
     this.ia={lat:0,tO:2,lx:0,sk:0,bl:0,der:0,cible:null,rec:0,tm:0};
   }
 }
-const ENT={g:0,av:0,fr:0,dr:0,sa:0,ob:0,ar:0};
+const ENT={ia:1,g:0,av:0,fr:0,dr:0,sa:0,ob:0,ar:0};
 
 export class Course{
   constructor(o){// {monde, karts:[{p,v,humain}], tours, classe(0-2), mode:'course'|'chrono'|'bataille', rnd}
@@ -44,8 +46,8 @@ export class Course{
   }
   pas(dt,ent){
     this.ev=this.evx;this.evx=[];const av=this.t;this.t+=dt;const t=this.t;
-    for(const c of[-3,-2,-1])if(av<c&&t>=c)this.e('bip',null,{n:-c});
-    if(av<0&&t>=0){this.e('go');for(const k of this.karts){k.t0=0;if(k.loin)continue;const pr=k.pre||0;if(k.humain){if(pr>.05&&pr<=1.15){this.turbo(k,k.trait==='depart'?2.6:1.3,'depart')}else if(pr>1.9){k.spin=k.spinT=.9;k.spinK='cale';this.e('cale',k)}}else if(this.rnd()<.45+this.cl.ia*3)this.turbo(k,.9,'depart')}}
+    for(const[c,n]of[[-3.2,1],[-1.2,2]])if(av<c&&t>=c)this.e('bip',null,{n});
+    if(av<0&&t>=0){this.e('go');for(const k of this.karts){k.t0=0;if(k.loin)continue;const pr=k.pre||0;if(k.humain){if(pr>.05&&pr<=1.3){this.turbo(k,k.trait==='depart'?2.6:1.3,'depart')}else if(pr>1.9){k.spin=k.spinT=.9;k.spinK='cale';this.e('cale',k)}}else if(this.rnd()<.45+this.cl.ia*3)this.turbo(k,.9,'depart')}}
     for(const k of this.karts){
       if(k.mort)continue;if(k.loin){if(t>=0)this.suit(k,dt);else k.freq=.4;continue}
       let e=k.humain&&!k.fini&&!k.auto?ent:this.pense(k,dt);
@@ -66,29 +68,37 @@ export class Course{
     const pr=PERTE[type]||3,perd=Math.min(pr,k.pc);d*=k.pc>=pr?.68:k.pc>0?.9:1.12;k.pc-=perd;if(perd)this.e('perte',k,{n:perd});
     k.spin=k.spinT=d;k.spinK=type;k.der=0;k.ch=0;k.boost=0;k.inv=d+1.4;if(type==='explose'){k.vy=9;k.sol=false}if(k.trait==='reprise')k.rep=1;
     if(type!=='orage'&&k.obj&&type==='explose'){k.obj=null;k.nb=0}
+    if(k.tient)this.perd(k);k.arme=0;
     this.e('touche',k,{type,par,eid:this.eid});
     if(this.mode==='bataille'&&type!=='orage'){k.vies--;if(par&&par!==k){par.touches++}if(k.vies<=0){k.mort=this.t;this.e('elimine',k,{par})}}
     return true;
   }
+  perd(k){k.tient=0;if(!k.obj)return;k.nb--;if(k.nb<=0){k.obj=null;k.nb=0}}
   conduire(k,e,dt){
     const M=this.monde,arene=M.genre==='arene',ox=k.x,oz=k.z,oy=k.y;
     for(const c of['inv','star','bulle','fusee','tarte','boost','mini','cape','geant','or'])if(k[c]>0){k[c]-=dt;if(k[c]<=0){k[c]=0;if(c==='cape'||c==='geant'){k.inv=Math.max(k.inv,.8);this.e('finobjet',k,{o:c})}if(c==='mini')this.e('grandit',k);if(c==='fusee'){this.e('fuseefin',k);k.inv=1;k.boost=.8}}}
     if(k.or>0&&k.spin<=0)k.boost=Math.max(k.boost,.15);
     k.taille+=((k.geant>0?1.95:k.mini>0?.5:k.star>0?1.12:1)-k.taille)*Math.min(1,dt*7);
     if(k.chute>0){k.chute-=dt;if(k.chute<=0)this.replace(k);return}
-    let st=borne(e.g||0,-1,1),av=e.av,fr=e.fr;
+    let st=borne(e.g||0,-1,1),av=e.av,fr=e.fr;const dr_=!!e.dr;
     if(k.spin>0){k.spin-=dt;st=0;av=0;fr=0;k.v*=Math.exp(-2.6*dt);if(k.spin<=0){k.spin=0;if(k.rep){k.rep=0;this.turbo(k,.9,'mini')}}}
     if(k.fusee>0){this.autopilote(k,dt);}
     else{
-    k.dir+=(st-k.dir)*Math.min(1,dt*(k.humain?9:12));
+    // conduite assistée : léger rappel vers la piste quand on va en sortir
+    if(k.aide&&!e.ia&&!arene&&k.v>8){const T=.5,X=k.x+Math.sin(k.m)*k.v*T,Z=k.z+Math.cos(k.m)*k.v*T,j=k.i+k.v*T/M.pas,p=M.pt(j,0),q=Math.floor(j)%M.N,d2=-(X-p.x)*M.tz[q]+(Z-p.z)*M.tx[q],lim=M.hw-1.4,c=borne((Math.abs(d2)-lim)/3,0,1);if(c>0)st=borne(st*(1-.55*c)-Math.sign(d2)*c*.95,-1,1)}
+    k.dir+=(st-k.dir)*Math.min(1,dt*(k.humain?10:12));
     const sa=e.sa&&!k.pv.sa,dr=e.dr;
     if(sa&&k.sol&&!k.spin&&k.v>-2){k.vy=7.2;k.sol=false;k.rampe=0;this.e('saut',k)}
     else if(sa&&!k.sol&&k.rampe>0&&k.air<.45&&!k.fig){k.fig=1;k.figT=0;this.e('figure',k)}
     // dérapage
-    if(dr&&!k.der&&k.sol&&Math.abs(st)>.25&&k.v>11&&!k.spin){k.der=Math.sign(st);k.ch=0;k.niv=0;this.e('derape',k)}
+    // on appuie : petit saut. On garde appuyé en tournant : le kart se cale dans le dérapage à la réception.
+    const part=()=>{k.der=Math.sign(st);k.ch=0;k.niv=0;k.arme=0;k.dw=0;this.e('derape',k)};
+    if(e.ia){if(dr&&!k.der&&k.sol&&Math.abs(st)>.25&&k.v>11&&!k.spin)part()}
+    else{if(dr&&!k.pv.dr&&!k.der&&!k.spin){if(k.sol&&k.v>4){const el=k.vy>3.5;k.vy=Math.max(0,k.vy)+3.5;k.sol=false;k.air=0;k.rampe=el?1:0;k.hop=1;k.arme=1;if(el){k.fig=1;k.figT=0;this.e('figure',k)}else this.e('hop',k)}else if(!k.sol&&k.rampe>0&&k.air<.6&&!k.fig){k.fig=1;k.figT=0;k.arme=1;this.e('figure',k)}else k.arme=1}
+      if(!dr)k.arme=0;if(k.arme&&k.sol&&!k.der&&!k.spin&&Math.abs(st)>.2&&k.v>9)part()}
     if(k.der){
       if(!dr||k.v<8||k.spin){const n=k.niv;k.der=0;k.ch=0;k.niv=0;if(n&&!k.spin)this.turbo(k,[0,.75,1.35,2.2][n],'mini')}
-      else if(k.sol){k.ch+=dt*(k.trait==='derape'?1.4:1)*(.75+.5*Math.max(0,st*k.der));const n=k.ch>3.1?3:k.ch>1.9?2:k.ch>.85?1:0;if(n>k.niv){k.niv=n;this.e('etincelle',k,{n})}}
+      else if(k.sol){k.ch+=dt*(k.trait==='derape'?1.4:1)*(.78+.5*Math.max(0,st*k.der));const n=k.ch>3.1?3:k.ch>1.9?2:k.ch>.85?1:0;if(n>k.niv){k.niv=n;this.e('etincelle',k,{n})}}
     }
     // vitesse
     const off=k.s==='herbe'&&k.sol,boue=k.s==='boue'&&k.sol&&k.trait!=='flotte';
@@ -102,10 +112,11 @@ export class Course{
     if(fr)k.v=k.v>0?Math.max(k.v-34*dt,av?3:-.1):Math.max(-9,k.v-14*dt);
     // direction
     const vabs=Math.abs(k.v),q=borne(vabs/9,0,1)*(1-.3*borne((vabs-18)/22,0,1));
-    let w;if(k.der){const s=k.dir*k.der;w=k.der*(.78+.62*s)*(k.trait==='serre'?1.42:1.2)*k.man*q;}else w=k.dir*k.man*q;
-    if(!k.sol)w*=k.trait==='air'?.95:.35;if(k.v<-.5)w=-w;
+    // dérapage : le virage continue tout seul. Vers l'intérieur il se serre, vers l'extérieur il s'élargit, sans à-coup.
+    let w;if(k.der){const s=borne(k.dir*k.der,-1,1),f=s<0?.8+.52*s:.8+.55*s;k.dw+=(f-k.dw)*Math.min(1,dt*(k.dw<.4?14:8));w=k.der*k.dw*(k.trait==='serre'?1.18:1)*k.man*q}else w=k.dir*k.man*q;
+    if(!k.sol)w*=k.trait==='air'||k.hop?.95:.35;if(k.v<-.5)w=-w;
     if(!k.spin){k.cap-=w*dt;k.v*=1-(k.der?.05:.09)*Math.abs(k.dir)*dt}
-    const glace=k.s==='glace'&&k.trait!=='flotte';let gr=!k.sol?1.2:k.der?(glace?2.6:4.6):glace?3+k.st.t*.18:13;if(k.spin)gr=1;
+    const glace=k.s==='glace'&&k.trait!=='flotte';let gr=!k.sol?1.2:k.der?(glace?3.2:8.5):glace?3+k.st.t*.18:13;if(k.spin)gr=1;
     k.m+=ecart(k.cap,k.m)*Math.min(1,dt*gr);
     k.x+=Math.sin(k.m)*k.v*dt+k.kx*dt;k.z+=Math.cos(k.m)*k.v*dt+k.kz*dt;const f=Math.exp(-4*dt);k.kx*=f;k.kz*=f;
     }
@@ -119,23 +130,28 @@ export class Course{
     const s=M.sol_(k);if(s==='vide'&&!k.fusee){k.sol=false}
     if(k.fusee>0){k.y+=(k.gy+1.1-k.y)*Math.min(1,dt*8);if(s==='vide')k.y=Math.max(k.y,(M.y?M.y[Math.floor(k.i)%M.N]:0)+1);k.sol=false;k.vy=0}
     else if(k.sol){const vyS=(k.gy-oy)/dt,pr=k.y+k.vy*dt-.5*G*dt*dt;if(k.gy>=pr-.12&&!(k.vy>3&&pr>k.gy+.02)){k.y=k.gy;k.vy=borne(vyS,-14,14)}else{k.sol=false;k.air=0;k.rampe=k.vy>3.5?1:0;k.y=pr}}
-    if(!k.sol&&!(k.fusee>0)){k.air+=dt;k.vy-=G*dt;k.y+=k.vy*dt;if(s!=='vide'&&k.y<=k.gy){if(k.y<k.gy-2.2&&!arene){/* sous le tablier : on tombe */}else{const ch=-k.vy;k.y=k.gy;k.vy=0;k.sol=true;if(k.air>.18)this.e('pose',k,{f:ch});if(k.fig){this.turbo(k,k.trait==='figure'?1.6:.8,'figure')}k.fig=0;k.rampe=0;k.air=0}}}
+    if(!k.sol&&!(k.fusee>0)){k.air+=dt;k.vy-=G*dt;k.y+=k.vy*dt;if(s!=='vide'&&k.y<=k.gy){if(k.y<k.gy-2.2&&!arene){/* sous le tablier : on tombe */}else{const ch=-k.vy;k.y=k.gy;k.vy=0;k.sol=true;if(k.air>.18&&!k.hop)this.e('pose',k,{f:ch});k.hop=0;if(k.fig){this.turbo(k,k.trait==='figure'?1.6:.8,'figure')}k.fig=0;k.rampe=0;k.air=0}}}
     if(k.fig)k.figT+=dt;
     const bas=arene?-12:(M.y[Math.floor(k.i)%M.N]-11);if(k.y<bas){k.chute=1.1;k.v=0;k.vy=0;this.e('chute',k);{const n=Math.min(3,k.pc);k.pc-=n;if(n)this.e('perte',k,{n})}if(this.mode==='bataille'){k.vies--;if(k.vies<=0){k.mort=this.t;this.e('elimine',k,{})}}return}
     // turbos au sol
     if(k.sol){for(const b of M.turbos){let on;if(arene){const dx=k.x-b.x,dz=k.z-b.z;on=dx*dx+dz*dz<9}else{const N=M.N,e2=((k.i-b.i+N*1.5)%N)-N/2;on=e2>-1.2&&e2<b.n*2.2&&Math.abs(k.d-b.d)<b.w+.5}if(on&&k.boost<.75)this.turbo(k,.95,'sol')}
       if(!arene&&k.s!=='vide'&&!M.vide[Math.floor(k.i)%M.N])k.surI=k.i}
     // dangers
-    if(!(k.fusee>0||k.cape>0))for(const g of M.dangers){const p=M.danger(g,this.t);if(!p.on)continue;const dx=k.x-p.x,dz=k.z-p.z,r=g.m==='taxi'||g.m==='wagonnet'?2.3:g.m==='pilon'||g.m==='vache'?2:1.6;if(dx*dx+dz*dz<r*r&&Math.abs(k.y-p.y)<2.2){if(this.touche(k,g.k==='traffic'||g.k==='hop'?'explose':'choc'))this.e('danger',k,{m:g.m})}}
+    if(!(k.fusee>0||k.cape>0))for(const g of M.dangers){const p=M.danger(g,this.t);if(!p.on)continue;const dx=k.x-p.x,dz=k.z-p.z;if(g.k==='bond'){if(k.sol&&dx*dx+dz*dz<5.5&&k.v>3){k.vy=11.5;k.sol=false;k.rampe=1;k.air=0;k.fig=0;k.hop=0;k.arme=0;k.der=0;this.e('bond',k,{g})}continue}const r=g.m==='taxi'||g.m==='wagonnet'?2.3:g.m==='pilon'||g.m==='vache'?2:1.6;if(dx*dx+dz*dz<r*r&&Math.abs(k.y-p.y)<2.2){if(this.touche(k,g.k==='traffic'||g.k==='hop'?'explose':'choc'))this.e('danger',k,{m:g.m})}}
     // pièces
     if(k.pc<PMAX&&!k.fini)for(const b of M.pieces)if(b.t<=0){const dx=k.x-b.x;if(dx>2.2||dx<-2.2)continue;const dz=k.z-b.z;if(dx*dx+dz*dz<3.2*k.taille&&Math.abs(k.y-b.y)<2.2){b.t=6;k.pc++;this.e('piece',k,{b});if(k.pc>=PMAX)break}}
     // caisses
-    for(const b of M.boites)if(b.t<=0){const dx=k.x-b.x,dz=k.z-b.z;if(dx*dx+dz*dz<4.6&&Math.abs(k.y-b.y)<2.6){b.t=REAP;this.e('caisse',k,{b});const dbl=k.trait==='double';if(!k.obj&&!(k.roul>0)&&!k.fini){k.roul=1.5}else if(dbl&&!k.obj2&&!(k.roul2>0)&&!k.fini)k.roul2=1.5}}
+    for(const b of M.boites)if(b.t<=0){const dx=k.x-b.x,dz=k.z-b.z;if(dx*dx+dz*dz<4.6&&Math.abs(k.y-b.y)<2.6){b.t=REAP;this.e('caisse',k,{b});if(!k.fini){if(!k.obj&&!(k.roul>0)&&!k.res.length)k.roul=1.5;else if(!(k.roul2>0)&&k.res.length<(k.trait==='double'?2:1))k.roul2=1.5}}}
     if(k.roul>0){k.roul-=dt;if(e.ob&&!k.pv.ob&&k.roul<1)k.roul=0;if(k.roul<=0){k.obj=this.tire(k);k.nb=OBJETS[k.obj].n;this.e('objet',k,{o:k.obj})}}
-    else if(e.ob&&!k.pv.ob&&k.obj&&!k.spin&&!(k.fusee>0))this.utilise(k,e.ar);
-    if(k.roul2>0){k.roul2-=dt;if(k.roul2<=0){k.obj2=this.tire(k);k.nb2=OBJETS[k.obj2].n;if(k.obj)this.e('objet',k,{o:k.obj2})}}
-    if(!k.obj&&k.obj2&&!(k.roul>0)){k.obj=k.obj2;k.nb=k.nb2;k.obj2=null}
-    k.pv.sa=e.sa;k.pv.ob=e.ob;
+    else if(k.obj&&!(k.fusee>0)){
+      if(e.ia){if(e.ob&&!k.pv.ob&&!k.spin)this.utilise(k,e.ar)}
+      else{// bouton gardé : l'objet est tenu derrière et protège ; relâché : il part, devant ou derrière selon la direction
+        if(e.se)k.sensT=e.se;if(e.ob&&!k.pv.ob&&!k.spin){k.sensT=e.se||0;if(TENABLE.has(k.obj))k.tient=1;else this.utilise(k,this.vers(k))}
+        else if(k.tient&&!e.ob&&!k.spin)this.utilise(k,this.vers(k))}}
+    if(!k.obj)k.tient=0;
+    if(k.roul2>0){k.roul2-=dt;if(k.roul2<=0){const o=this.tire(k);k.res.push([o,OBJETS[o].n]);this.e('objet',k,{o,res:1})}}
+    if(!k.obj&&!(k.roul>0)){if(k.res.length)[k.obj,k.nb]=k.res.shift();else if(k.roul2>0){k.roul=k.roul2;k.roul2=0}}
+    k.pv.sa=e.sa;k.pv.ob=e.ob;k.pv.dr=dr_;
     // progression
     if(!arene){const N=M.N,av2=k.pi??k.i;if(av2>N*.75&&k.i<N*.25){k.tour++;this.passe(k)}else if(av2<N*.25&&k.i>N*.75)k.tour--;k.pi=k.i;k.prog=k.tour*N+k.i;
       const a=Math.floor(k.i)%N,dd=Math.sin(k.cap)*M.tx[a]+Math.cos(k.cap)*M.tz[a];k.sens=dd<-.35&&k.v>3?k.sens+dt:0;
@@ -157,9 +173,9 @@ export class Course{
   terminer(){// temps estimés pour ceux qui roulent encore
     const M=this.monde;this.classe_();let av=Math.max(0,...this.finis.map(k=>k.fini));for(const k of this.ordre)if(!k.fini){const reste=this.tours*M.N-k.prog,tt=this.t+reste*M.pas/(k.vm*.86);k.est=Math.max(tt,av+.2);av=k.est}}
   // ---- réseau : karts pilotés par un autre appareil
-  code(k){const a=v=>Math.round(v*100)/100;return[k.n,a(k.x),a(k.y),a(k.z),a(k.cap),a(k.m),a(k.v),a(k.dir),k.der,k.niv,a(k.boost),a(k.star),a(k.bulle),a(k.fusee),a(k.mini),a(k.tarte),a(k.inv),a(k.chute),k.vies,k.tour,a(k.vy),k.sol?1:0,a(k.i),k.fig,a(k.cape),a(k.geant),a(k.or),k.obj||0,k.nb,k.pc]}
+  code(k){const a=v=>Math.round(v*100)/100;return[k.n,a(k.x),a(k.y),a(k.z),a(k.cap),a(k.m),a(k.v),a(k.dir),k.der,k.niv,a(k.boost),a(k.star),a(k.bulle),a(k.fusee),a(k.mini),a(k.tarte),a(k.inv),a(k.chute),k.vies,k.tour,a(k.vy),k.sol?1:0,a(k.i),k.fig,a(k.cape),a(k.geant),a(k.or),k.obj||0,k.nb,k.pc,k.tient?1:0]}
   decode(a,t){const k=this.karts[a[0]];if(!k||!k.loin)return;if(k.rt!=null&&t<k.rt)return;k.rt=t;const p=k.rec;k.rec={x:a[1],y:a[2],z:a[3],cap:a[4],m:a[5],v:a[6],vy:a[20],sol:a[21],i:a[22],tour:a[19],t,w:p&&t>p.t?borne(ecart(a[4],p.cap)/(t-p.t),-3,3):0};
-    k.dir=a[7];k.der=a[8];k.niv=a[9];k.boost=a[10];k.star=a[11];k.bulle=a[12];k.fusee=a[13];k.mini=a[14];k.tarte=a[15];if(!(k.spin>0))k.inv=a[16];k.chute=a[17];k.vies=a[18];if(a[23]&&!k.fig)k.figT=0;k.fig=a[23];k.cape=a[24]||0;k.geant=a[25]||0;k.or=a[26]||0;k.obj=a[27]||null;k.nb=a[28]||0;k.pc=a[29]||0}
+    k.dir=a[7];k.der=a[8];k.niv=a[9];k.boost=a[10];k.star=a[11];k.bulle=a[12];k.fusee=a[13];k.mini=a[14];k.tarte=a[15];if(!(k.spin>0))k.inv=a[16];k.chute=a[17];k.vies=a[18];if(a[23]&&!k.fig)k.figT=0;k.fig=a[23];k.cape=a[24]||0;k.geant=a[25]||0;k.or=a[26]||0;k.obj=a[27]||null;k.nb=a[28]||0;k.pc=a[29]||0;k.tient=a[30]||0}
   suit(k,dt){const M=this.monde,r=k.rec;for(const c of['inv','star','bulle','fusee','tarte','boost','mini','spin','chute','cape','geant','or'])if(k[c]>0)k[c]=Math.max(0,k[c]-dt);
     k.taille+=((k.geant>0?1.95:k.mini>0?.5:k.star>0?1.12:1)-k.taille)*Math.min(1,dt*7);if(k.fig)k.figT+=dt;if(!r)return;
     const g=borne(this.t-r.t,0,.4),am=r.m+r.w*g*.5,x=r.x+Math.sin(am)*r.v*g,z=r.z+Math.cos(am)*r.v*g,L=Math.hypot(x-k.x,z-k.z),q=1-Math.exp(-13*dt);
@@ -177,7 +193,11 @@ export class Course{
     if(m.e==='arrivee'&&!k.fini){k.fini=m.tps;k.best=m.best;this.finis.push(k);ev('arrivee',{})}
     if(m.e==='pop'){k.bulle=0;ev('pop',{})}if(m.e==='pose')ev('pose',{f:m.f});if(m.e==='chute')ev('chute',{})}
   // ---- chocs entre karts
-  chocs(dt){const K=this.karts;for(let a=0;a<K.length;a++)for(let b=a+1;b<K.length;b++){const p=K[a],q=K[b];if(p.mort||q.mort||p.chute>0||q.chute>0||p.loin&&q.loin||p.cape>0||q.cape>0)continue;const dx=q.x-p.x,dz=q.z-p.z,R=1.05*(p.taille+q.taille),d2=dx*dx+dz*dz;if(d2>R*R||Math.abs(p.y-q.y)>1.6)continue;
+  // renvoie 1 si l'objet doit partir dans l'autre sens que son sens habituel
+  vers(k){const s=k.sensT,tra=k.obj==='banane'||k.obj==='banane3'||k.obj==='faux';k.sensT=0;return s===2?1:s?(tra?s>0:s<0)?1:0:0}
+  chocs(dt){const K=this.karts;
+    // un kart touche l'objet tenu derrière un autre
+    for(const q of K)if(q.tient&&q.obj&&!q.mort)for(const p of K){if(p===q||p.mort||p.chute>0||p.cape>0||q.cape>0)continue;const dx=p.x-(q.x-Math.sin(q.cap)*2.3),dz=p.z-(q.z-Math.cos(q.cap)*2.3);if(dx*dx+dz*dz>2.2*p.taille||Math.abs(p.y-q.y)>1.6||p.inv>0)continue;if(!p.loin)this.touche(p,q.obj==='banane'?'glisse':'choc',q);if(!q.loin)this.perd(q);break}for(let a=0;a<K.length;a++)for(let b=a+1;b<K.length;b++){const p=K[a],q=K[b];if(p.mort||q.mort||p.chute>0||q.chute>0||p.loin&&q.loin||p.cape>0||q.cape>0)continue;const dx=q.x-p.x,dz=q.z-p.z,R=1.05*(p.taille+q.taille),d2=dx*dx+dz*dz;if(d2>R*R||Math.abs(p.y-q.y)>1.6)continue;
       const fo=k=>k.star>0||k.fusee>0||k.geant>0;if(fo(p)&&!fo(q)){this.touche(q,'choc',p);continue}if(fo(q)&&!fo(p)){this.touche(p,'choc',q);continue}
       if(p.mini>0&&!(q.mini>0)&&q.v>10){this.touche(p,'choc',q)}else if(q.mini>0&&!(p.mini>0)&&p.v>10)this.touche(q,'choc',p);
       const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz/d,ex=R-d,mt=p.masse+q.masse,fp=q.masse/mt,fq=p.masse/mt;if(!p.loin){p.x-=nx*ex*fp;p.z-=nz*ex*fp}if(!q.loin){q.x+=nx*ex*fq;q.z+=nz*ex*fq}
@@ -185,8 +205,8 @@ export class Course{
   // ---- objets
   tire(k){let T;if(this.mode==='bataille'){T={...TIRAGE_BATAILLE}}else{const n=this.karts.length;let f=n>1?(k.rang-1)/(n-1):.4;if(k.trait==='chance')f=Math.min(1,f+.2);T={};for(const o in TIRAGE){const[a,b,c]=TIRAGE[o];T[o]=f<.5?a+(b-a)*f*2:b+(c-b)*(f-.5)*2}if(this.t<25){T.orage=0;T.frelon=0;T.baguette=0}if(n===1)return'piment';if(this.tirs.some(s=>s.k==='frelon'))T.frelon=0}
     let s=0;for(const o in T)s+=T[o];let r=this.rnd()*s;for(const o in T){r-=T[o];if(r<=0)return o}return'banane'}
-  utilise(k,ar,f){const o=k.obj,M=this.monde,idu=f?f.id:k.n*100000+(k.cpt=(k.cpt||0)+1);let cib=null;const vise=q=>cib=f?(f.cib==null?null:this.karts[f.cib]):q;const sx=Math.sin(k.cap),sz=Math.cos(k.cap);
-    const arr=ar;if((o==='banane'||o==='banane3'||o==='faux')&&k.humain&&ar)ar=2;const tir=(t,o2)=>this.tirs.push({id:idu,k:t,par:k,x:k.x+sx*(arr?-2.4:2.4),z:k.z+sz*(arr?-2.4:2.4),y:k.y+.5,i:k.i,d:k.d,cap:k.cap+(arr?Math.PI:0),t:0,...o2});
+  utilise(k,ar,f){k.tient=0;const o=k.obj,M=this.monde,idu=f?f.id:k.n*100000+(k.cpt=(k.cpt||0)+1);let cib=null;const vise=q=>cib=f?(f.cib==null?null:this.karts[f.cib]):q;const sx=Math.sin(k.cap),sz=Math.cos(k.cap);
+    const arr=ar;if((o==='banane'||o==='banane3'||o==='faux')&&ar)ar=2;const tir=(t,o2)=>this.tirs.push({id:idu,k:t,par:k,x:k.x+sx*(arr?-2.4:2.4),z:k.z+sz*(arr?-2.4:2.4),y:k.y+.5,i:k.i,d:k.d,cap:k.cap+(arr?Math.PI:0),t:0,...o2});
     if(o==='banane'||o==='banane3'||o==='faux'){if(ar===2){tir('lob',{vy:9,v:k.v+14,pose:o==='faux'?'faux':'banane',cap:k.cap,x:k.x,z:k.z})}else this.pieges.push({id:idu,k:o==='faux'?'faux':'banane',x:k.x-sx*2.3,z:k.z-sz*2.3,y:k.gy>-50?k.gy:k.y,par:k,t:0})}
     if(o==='boule'||o==='boule3')tir('boule',{v:Math.max(34,k.v+16),vie:7,reb:5});
     if(o==='neige')tir('neige',{v:Math.max(38,k.v+20),vie:3,reb:3});
@@ -198,7 +218,7 @@ export class Course{
     if(o==='pimentor'){k.or=6;this.turbo(k,.6,'piment')}if(o==='geant'){k.geant=7;k.mini=0;k.spin=0}if(o==='cape')k.cape=6;
     if(o==='ressort'){k.vy=14.5;k.sol=false;k.air=0;k.rampe=1;k.y+=.05}
     if(o==='klaxon'){for(const q of this.karts)if(q!==k&&!q.mort&&Math.hypot(q.x-k.x,q.z-k.z)<11&&Math.abs(q.y-k.y)<5)this.touche(q,'choc',k);for(const s of this.tirs)if(s.par!==k&&Math.hypot(s.x-k.x,s.z-k.z)<16)s.mort=1;for(const p of this.pieges)if(Math.hypot(p.x-k.x,p.z-k.z)<11)p.mort=1;this.e('onde',k)}
-    let gain=null;if(o==='pie'){const L=this.karts.filter(q=>q!==k&&!q.mort&&q.obj&&!q.fini&&!(q.cape>0)),v=vise(L.length?L[this.rnd()*L.length|0]:null);if(v&&!k.loin)gain=[v.obj,v.nb];else if(!k.loin)gain=['piment',1];if(v&&!v.loin){v.obj=null;v.nb=0;this.e('vole',v,{par:k})}}
+    let gain=null;if(o==='pie'){const L=this.karts.filter(q=>q!==k&&!q.mort&&q.obj&&!q.fini&&!(q.cape>0)),v=vise(L.length?L[this.rnd()*L.length|0]:null);if(v&&!k.loin)gain=[v.obj,v.nb];else if(!k.loin)gain=['piment',1];if(v&&!v.loin){v.obj=null;v.nb=0;v.tient=0;this.e('vole',v,{par:k})}}
     if(o==='bulle')k.bulle=11;if(o==='disco'){k.star=7.5;k.spin=0;k.mini=0}
     if(o==='baguette'){k.fusee=3.6+Math.min(1.6,k.rang*.15);k.spin=0;k.mini=0}
     if(o==='orage')for(const q of this.karts)if(q!==k&&!q.mort&&!q.fini){if(this.touche(q,'orage',k)){q.mini=3+4*(1-(q.rang-1)/this.karts.length)}}
@@ -223,7 +243,7 @@ export class Course{
       if(n){if(s.k==='canard'&&s.t>.3){s.mort=1;this.e('plouf',null,s);continue}const vx=Math.sin(s.cap),vz=Math.cos(s.cap),vn=vx*n.nx+vz*n.nz;if(vn<0){s.cap=Math.atan2(vx-2*vn*n.nx,vz-2*vn*n.nz);s.reb--;this.e('rebond',null,{x:s.x,y:s.y,z:s.z})}if(s.reb<0){s.mort=1;this.e('plouf',null,s)}}
       M.sol_(s);if(s.s==='vide'){s.vy=(s.vy||0)-(s.k==='canard'?0:G*dt);s.y+=s.vy*dt;if(s.y<-60)s.mort=1}else{if(s.vy&&s.y>s.gy+.6){s.vy-=G*dt;s.y+=s.vy*dt}else{s.y+=(s.gy+.45-s.y)*Math.min(1,dt*20);s.vy=0}}
       if(s.t>s.vie){s.mort=1;this.e('plouf',null,s)}
-      for(const k of this.karts){if(k.mort||k.cape>0||k===s.par&&s.t<.45)continue;const dx=k.x-s.x,dz=k.z-s.z;if(dx*dx+dz*dz<2.9*k.taille&&Math.abs(k.y-s.y)<1.9){s.mort=1;if(!k.loin&&k!==s.par&&ORBITE[k.obj]&&!(k.inv>0)){k.nb--;if(k.nb<=0){k.obj=null;k.nb=0}k.inv=.35;this.e('bloque',k);break}this.eid=s.id;this.touche(k,s.k==='neige'?'neige':'choc',s.par);this.eid=0;break}}
+      for(const k of this.karts){if(k.mort||k.cape>0||k===s.par&&s.t<.45)continue;const dx=k.x-s.x,dz=k.z-s.z;if(dx*dx+dz*dz<2.9*k.taille&&Math.abs(k.y-s.y)<1.9){s.mort=1;if(!k.loin&&k!==s.par&&ORBITE[k.obj]&&!(k.inv>0)){k.nb--;if(k.nb<=0){k.obj=null;k.nb=0}k.inv=.35;this.e('bloque',k);break}if(!k.loin&&k!==s.par&&k.tient&&!(k.inv>0)&&dx*Math.sin(k.cap)+dz*Math.cos(k.cap)>-.4){this.perd(k);k.inv=.35;this.e('bloque',k);break}this.eid=s.id;this.touche(k,s.k==='neige'?'neige':'choc',s.par);this.eid=0;break}}
       if(!s.mort)for(const p of this.pieges)if(!p.mort&&(p.x-s.x)**2+(p.z-s.z)**2<1.6){p.mort=1;s.mort=1;this.e('plouf',null,s)}
     }
     if(this.alerte>0)this.alerte-=dt;
@@ -250,7 +270,7 @@ export class Course{
     const evite=(x,z,r)=>{const dx=x-k.x,dz=z-k.z,av=dx*Math.sin(k.m)+dz*Math.cos(k.m);if(av<1||av>vi*1.05)return;const co=-dx*Math.cos(k.m)+dz*Math.sin(k.m);if(Math.abs(co)<r+1.1){const q={x,z,y:k.y,i:i+av/M.pas};const pp=M.pt(q.i,0),od=-(x-pp.x)*M.tz[Math.floor(q.i+N)%N]+(z-pp.z)*M.tx[Math.floor(q.i+N)%N];const s=od>k.d?-1:1;let l=od+s*(r+2.3);if(Math.abs(l)>hw*.9)l=od-s*(r+2.3);lat=borne(l,-hw*.92,hw*.92)}};
     if(a.vigil===undefined)a.vigil=.55+this.rnd()*.4+this.cl.ia*2;
     for(const p of this.pieges)if((p.id*7+k.n*3)%10<a.vigil*10)evite(p.x,p.z,1.2);
-    for(const g of M.dangers){const p=M.danger(g,this.t+.4);if(g.k==='stomp'||g.k==='static'||p.on)evite(p.x,p.z,1.8)}
+    for(const g of M.dangers){const p=M.danger(g,this.t+.4);if(g.k!=='bond'&&(g.k==='stomp'||g.k==='static'||p.on))evite(p.x,p.z,1.8)}
     // trou devant : on se recentre
     for(let j=2;j<18;j++)if(M.trou[Math.floor(i+j)%N]){lat=borne(k.d*.5,-hw*.5,hw*.5);break}
     const lim=Math.min(hw-1.2,hw);lat=borne(lat,-lim,lim);a.lat+=(lat-a.lat)*Math.min(1,dt*3.2);if(k.tarte>0)a.lat+=Math.sin(this.t*5+k.n)*dt*9;
@@ -266,7 +286,7 @@ export class Course{
     if(this.t>2&&Math.abs(k.v)<2.5&&!k.spin&&!(k.chute>0)&&!k.fini){a.bl+=dt}else a.bl=Math.max(0,a.bl-dt*2);
     if(a.rec>0){a.rec-=dt;e.av=0;e.fr=1;e.g=-Math.sign(df)||1;e.dr=0}else if(a.bl>1.1){a.bl=0;a.rec=.9;a.nrec=(a.nrec||0)+1;if(a.nrec>2){a.nrec=0;a.rec=0;k.chute=.3}}
     this.iaObjet(k,e,dt,c2);return e}
-  iaObjet(k,e,dt,c){const a=k.ia;if(!k.obj||k.fini){a.tO=1+this.rnd()*3;return}a.tO-=dt;if(a.tO>0)return;const o=k.obj,dv=this.ordre[k.rang-2],dr=this.ordre[k.rang],N=this.monde.N;const ed=dv?(dv.prog-k.prog)*2:999,er=dr?(k.prog-dr.prog)*2:999;let u=false,ar=0;
+  iaObjet(k,e,dt,c){const a=k.ia;if(!k.obj||k.fini){a.tO=1+this.rnd()*3;a.tt=null;return}if(a.tt!==k.obj){a.tt=k.obj;if(TENABLE.has(k.obj)&&this.rnd()<.55)k.tient=1}a.tO-=dt;if(a.tO>0)return;const o=k.obj,dv=this.ordre[k.rang-2],dr=this.ordre[k.rang],N=this.monde.N;const ed=dv?(dv.prog-k.prog)*2:999,er=dr?(k.prog-dr.prog)*2:999;let u=false,ar=0;
     const pres=()=>this.karts.some(q=>q!==k&&!q.mort&&Math.hypot(q.x-k.x,q.z-k.z)<8);if(o==='banane'||o==='banane3'||o==='faux')u=er<22||a.tO<-6;else if(o==='neige'||o==='frisbee')u=ed<30&&dv&&Math.abs(dv.d-k.d)<3.5||a.tO<-8;else if(o==='klaxon')u=pres()||a.tO<-14;else if(o==='ressort')u=a.tO<-2&&Math.abs(c)<.006&&k.sol&&!this.monde.vide[Math.floor(k.i)%N];else if(o==='boule'||o==='boule3'){u=ed<34&&Math.abs(c)<.012&&dv&&Math.abs(dv.d-k.d)<3;if(!u&&er<14&&a.tO<-3){u=true;ar=1}if(a.tO<-9)u=true}
     else if(o==='canard'||o==='canard3')u=k.rang>1&&ed<120||a.tO<-8;else if(o==='piment'||o==='piment3'||o==='pimentor')u=Math.abs(c)<.012&&k.s!=='vide'&&k.sol;else if(o==='bulle')u=a.tO<-1.5;else if(o==='bombe'){u=ed<40&&ed>10;if(a.tO<-7){u=true;ar=1}}else if(o==='frelon'){u=k.rang>1}else u=true;
     if(u){if(this.moi&&dv===this.moi&&(o==='canard'||o==='boule')&&this.rnd()<.25-this.cl.ia){a.tO=2;return}e.ob=k.pv.ob?0:1;e.ar=ar;a.tO=o==='neige'?.35:.6+this.rnd()*(OBJETS[o].n>1?1.6:3)}}

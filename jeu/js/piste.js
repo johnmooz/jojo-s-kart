@@ -87,13 +87,13 @@ export class Piste{
     this.flaques=[];zone(1,def.glace||0,10);zone(2,def.boue||0,3);
     for(const[k,m,n]of def.dang||[])for(let v=0;v<n;v++){
       if(k==='traffic'){this.dangers.push({k,m,i:N*(v+.6)/n,d:(v%2?1:-1)*def.hw*.45,w:0,ph:0});continue}
-      let i=-1;for(let e=0;e<120;e++){const c=24+Math.floor(rnd()*(N-60));if(libre(c,4)&&!this.trou[c]&&!this.pont[c]&&!this.vide[c]&&(k!=='static'||courb(c,-6,8)<.03)){i=c;break}}
+      let i=-1;for(let e=0;e<120;e++){const c=24+Math.floor(rnd()*(N-60));if(libre(c,4)&&!this.trou[c]&&!this.pont[c]&&!this.vide[c]&&(k!=='static'||courb(c,-6,8)<.03)&&(k!=='bond'||courb(c,-6,20)<.022&&[6,12,18,24].every(q=>!this.vide[(c+q)%N]&&!this.trou[(c+q)%N])&&!this.rampes.some(r=>(r.i-c+N)%N<30))){i=c;break}}
       if(i<0)continue;pris.push([i,5]);
-      this.dangers.push({k,m,i,d:k==='static'?(rnd()<.5?-1:1)*def.hw*(.25+rnd()*.35):k==='stomp'?(v%2?1:-1)*def.hw*.42:0,w:.5+rnd()*.35,ph:rnd()*6.28,amp:def.hw+(def.mg>3?2:-1)});
+      this.dangers.push({k,m,i,d:k==='bond'?(rnd()-.5)*def.hw*.9:k==='static'?(rnd()<.5?-1:1)*def.hw*(.25+rnd()*.35):k==='stomp'?(v%2?1:-1)*def.hw*.42:0,w:.5+rnd()*.35,ph:rnd()*6.28,amp:def.hw+(def.mg>3?2:-1)});
     }
     for(const b of this.boites){const p=this.pt(b.i,b.d);b.x=p.x;b.z=p.z;b.y=p.y}
     // pièces : petites files de 5, parfois en diagonale
-    this.pieces=[];const ng=Math.round(this.L/105);for(let g=0;g<ng;g++){const i0=Math.round((g+.5)/ng*N+(rnd()-.5)*12),d0=(rnd()*2-1)*def.hw*.6,pe=(rnd()-.5)*def.hw*.22;for(let k=0;k<5;k++){const i=((i0+k*2)%N+N)%N;let ok=!this.trou[i]&&!this.trou[(i+N-3)%N];for(const r of this.rampes)if((i-r.i+N+2)%N<r.len+14)ok=false;for(const b of this.boites)if(Math.min((i-b.i+N)%N,(b.i-i+N)%N)<4)ok=false;if(!ok)continue;const d=borne(d0+pe*k,-def.hw+1.5,def.hw-1.5),p=this.pt(i,d);this.pieces.push({i,d,x:p.x,y:p.y,z:p.z,t:0})}}
+    this.pieces=[];const ng=Math.round(this.L/105);for(let g=0;g<ng;g++){const i0=Math.round((g+.5)/ng*N+(rnd()-.5)*12),d0=(rnd()*2-1)*def.hw*.6,pe=(rnd()-.5)*def.hw*.22;for(let k=0;k<5;k++){const i=((i0+k*2)%N+N)%N;let ok=!this.trou[i]&&!this.trou[(i+N-3)%N]&&i>3&&i<N-36;for(const r of this.rampes)if((i-r.i+N+2)%N<r.len+14)ok=false;for(const b of this.boites)if(Math.min((i-b.i+N)%N,(b.i-i+N)%N)<4)ok=false;if(!ok)continue;const d=borne(d0+pe*k,-def.hw+1.5,def.hw-1.5),p=this.pt(i,d);this.pieces.push({i,d,x:p.x,y:p.y,z:p.z,t:0})}}
   }
   // position d'un danger à l'instant t
   danger(g,t){

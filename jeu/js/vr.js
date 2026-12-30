@@ -1,23 +1,24 @@
 // Réalité virtuelle : caméra stable, menus et affichage de course recopiés sur un panneau, manettes du casque
 import * as THREE from 'three';
 import {E} from './entree.js';
-export const VR={on:false,dispo:false,vue:0,rate:72};
+export const VR={on:false,dispo:false,riche:/Quest 3|Quest3/.test(navigator.userAgent)||new URLSearchParams(location.search).has('riche'),vue:0,rate:72};
 let r=null,rig,cam,pan,tex,cv,g2,ctx,ses=null,obs=null,sale=true,tmaj=0,rayons=[],pt=null,av={},rep=0,nav=()=>[],sur=()=>{},act=()=>{},fins=()=>{};
 const V=new THREE.Vector3(),D=new THREE.Vector3(),M=new THREE.Matrix4(),P=new THREE.Plane(),R=new THREE.Ray();
+VR.fort=VR.riche;
 export async function cherche(){try{VR.dispo=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){VR.dispo=false}return VR.dispo}
 export function prepare(rendu,o){r=rendu;nav=o.navs;sur=o.focus;act=o.active;fins=o.fin}
 function monte(){if(rig)return;rig=new THREE.Group();cam=new THREE.PerspectiveCamera(70,1,.1,3000);rig.add(cam);cv=document.createElement('canvas');cv.width=1536;cv.height=864;ctx=cv.getContext('2d');tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;
   pan=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,fog:false,toneMapped:false}));pan.renderOrder=50;rig.add(pan);
   pt=new THREE.Mesh(new THREE.SphereGeometry(.014,12,8),new THREE.MeshBasicMaterial({color:'#ffd21f',depthTest:false,fog:false,toneMapped:false}));pt.renderOrder=52;pt.visible=false;rig.add(pt);
   for(let i=0;i<2;i++){const c=r.xr.getController(i),l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:'#fff6df',transparent:true,opacity:.7,fog:false}));l.scale.z=2.4;c.add(l);c.userData.l=l;c.addEventListener('connected',e=>{c.userData.s=e.data});c.addEventListener('disconnected',()=>{c.userData.s=null});c.addEventListener('selectstart',()=>{if(c.userData.vise){const v=c.userData.vise;sur(v);act(v)}});rig.add(c);rayons.push(c)}}
-export async function entre(boucle){if(!VR.dispo||VR.on)return false;ses=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','high-fixed-foveation-level']});monte();r.xr.enabled=true;r.xr.setReferenceSpaceType('local');r.xr.setFramebufferScaleFactor(1.1);await r.xr.setSession(ses);r.xr.setFoveation(.8);VR.on=true;VR.rate=ses.frameRate||72;sale=true;
+export async function entre(boucle){if(!VR.dispo||VR.on)return false;ses=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','high-fixed-foveation-level']});monte();r.xr.enabled=true;r.xr.setReferenceSpaceType('local');r.xr.setFramebufferScaleFactor(VR.riche?1.3:1.1);await r.xr.setSession(ses);r.xr.setFoveation(VR.riche?.6:.8);VR.on=true;VR.rate=ses.frameRate||72;sale=true;
   obs=new MutationObserver(()=>sale=true);for(const q of['#ecran','#hud'])obs.observe(document.querySelector(q),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style']});
   ses.addEventListener('end',()=>{VR.on=false;r.xr.enabled=false;r.setAnimationLoop(null);obs.disconnect();if(rig.parent)rig.parent.remove(rig);ses=null;E.vr=null;fins()});r.setAnimationLoop(boucle);return true}
 export function sort(){ses&&ses.end()}
 export function pulse(f,d){if(!ses)return;for(const s of ses.inputSources)try{s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0].pulse(f,d)}catch(e){}}
 // lecture des manettes : gauche diriger/frein, droite accélérer/déraper
-export function lireVR(dt,menu){if(!ses)return;const e={g:0,av:0,fr:0,de:0,sa:0,ob:0,ar:0},n={};for(const s of ses.inputSources){const p=s.gamepad;if(!p)continue;const b=i=>p.buttons[i]&&(p.buttons[i].pressed||p.buttons[i].value>.35)?1:0,x=p.axes[2]??p.axes[0]??0,y=p.axes[3]??p.axes[1]??0;if(Math.abs(x)>.18&&Math.abs(x)>Math.abs(e.g))e.g=Math.sign(x)*Math.min(1,(Math.abs(x)-.18)/.72);
-    if(x>.6)n.droite=1;if(x<-.6)n.gauche=1;if(y>.6)n.bas=1;if(y<-.6)n.haut=1;
+export function lireVR(dt,menu){if(!ses)return;const e={g:0,av:0,fr:0,de:0,sa:0,ob:0,ar:0,se:0},n={};for(const s of ses.inputSources){const p=s.gamepad;if(!p)continue;const b=i=>p.buttons[i]&&(p.buttons[i].pressed||p.buttons[i].value>.35)?1:0,x=p.axes[2]??p.axes[0]??0,y=p.axes[3]??p.axes[1]??0;if(Math.abs(x)>.18&&Math.abs(x)>Math.abs(e.g))e.g=Math.sign(x)*Math.min(1,(Math.abs(x)-.18)/.72);
+    if(x>.6)n.droite=1;if(x<-.6)n.gauche=1;if(y>.6){n.bas=1;e.se=-1}if(y<-.6){n.haut=1;e.se=1}
     if(s.handedness==='left'){e.fr|=b(0);e.ar|=b(1);e.ob|=b(4);if(b(5))n.pause=1;if(b(5))n.retour=1}else{e.av|=b(0);e.de|=b(1);e.sa|=b(4);e.ob|=b(5);if(b(4))n.ok=1;if(b(5))n.retour=1}}
   E.vr=e;rep-=dt;for(const k in n)if(!av[k]||rep<=0&&['haut','bas','gauche','droite'].includes(k)){rep=av[k]?.14:.4;if(k==='pause'){if(!menu)E.pause&&E.pause()}else if(menu&&E.menu&&!(k==='retour'&&n.pause&&!av.retour&&0))E.menu(k,'manette')}av=n}
 // ---- recopie de la page sur le panneau

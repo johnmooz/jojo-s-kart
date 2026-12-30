@@ -11,10 +11,12 @@ Jeu de course de karts en 3D. Page de présentation avec tous les liens : https:
 | PC Windows | `Jojos_Kart_Windows.zip` |
 
 - 10 pilotes, 15 véhicules (karts, motos, tracteur, baignoire, soucoupe…), chacun avec sa particularité
-- 16 circuits en 4 coupes ; la Coupe Cosmos s'ouvre après un podium dans les 3 premières
-- 50, 100 et 150 cc ; finir les 4 coupes sur le podium dans ces trois vitesses débloque 200 cc et Reverse (circuits à l'envers)
+- 48 circuits en 12 coupes ; seule la Coupe Cosmos est à débloquer, par un podium aux coupes Croissant, Boussole et Tempête
+- 50, 100 et 150 cc ; finir les 4 coupes d'origine (Croissant, Boussole, Tempête, Cosmos) sur le podium dans ces trois vitesses débloque 200 cc et Reverse (circuits à l'envers)
 - Grand Prix (points et podium), entraînement seul contre la montre ou avec 3, 6 ou 9 ordinateurs, bataille de ballons dans 3 arènes
 - En ligne jusqu'à 8 joueurs, gratuit et sans compte : l'hôte crée la partie et partage un code de 4 lettres ou un lien (Grand Prix, course simple, bataille, ordinateurs en option)
+- Deux objets en réserve ; banane, faux cadeau, boule de neige et canard se tiennent derrière le kart, et se lancent devant ou derrière
+- Présentation filmée de chaque circuit, feu tricolore au départ, podium mis en scène
 - Pièces à ramasser : un peu plus de vitesse, et des chocs plus courts
 - 24 objets, une musique par circuit, bruitages synthétisés
 - Clavier, manette ou écran tactile ; commandes modifiables dans Options
@@ -29,10 +31,11 @@ Jeu de course de karts en 3D. Page de présentation avec tous les liens : https:
 | Déraper | Maj | RB |
 | Sauter, figure | Espace | X |
 | Objet | E ou Entrée | LB |
+| Lancer dans l'autre sens | R | Stick haut ou bas + LB |
 | Vue arrière | C | Y |
 | Pause | Échap ou P | Start |
 
-Astuces : garder le dérapage pour charger un turbo, sauter au bout d'un tremplin pour une figure, et vue arrière + objet pour lancer dans l'autre sens.
+Astuces : garder le dérapage pour charger un turbo (bleu, orange, rose), sauter au bout d'un tremplin pour une figure, accélérer quand le feu passe à l'orange pour un départ turbo.
 
 ## Fichiers
 

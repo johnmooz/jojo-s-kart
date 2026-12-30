@@ -1,5 +1,7 @@
 // Chaîne d'image : occlusion ambiante, halos, rayons de soleil, étalonnage. Une seule passe de scène.
 import * as THREE from 'three';
+// courbe de lumière neutre : garde des couleurs vives sans brûler les blancs (sert aussi à l'affichage direct et au casque)
+THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 Neutre(vec3 c){c*=toneMappingExposure;float x=min(c.r,min(c.g,c.b));float o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float d=.24;float n=1.-d*d/(p+d-.76);c*=n/p;float g=1.-1./(.15*(p-n)+1.);return mix(c,vec3(n),g);}\nvec3 CustomToneMapping( vec3 color ) { return Neutre(color); }`);
 const VS='varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute([-1,3,0,-1,-1,0,3,-1,0],3));geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,2,0,0,2,0],2));
 const quad=new THREE.Mesh(geo);quad.frustumCulled=false;
@@ -7,7 +9,7 @@ const mat=(uniforms,fragmentShader,o={})=>new THREE.ShaderMaterial({uniforms,ver
 const T=()=>({value:null}),V=()=>({value:new THREE.Vector2()});
 export class Image3D{
   constructor(r){this.r=r;this.W=this.H=0;this.n=-1;
-    this.pre=mat({t:T(),s:V()},`varying vec2 u;uniform sampler2D t;uniform vec2 s;void main(){vec3 c=vec3(0.);float w=0.;for(int x=0;x<2;x++)for(int y=0;y<2;y++){vec4 q=texture2D(t,u+(vec2(x,y)-.5)*s*2.);vec3 p=min(q.rgb,vec3(12.));float l=max(p.r,max(p.g,p.b));float seuil=mix(1.35,1.02,step(.5,q.a));float k=smoothstep(seuil,seuil+1.1,l)/(1.+l*.25);c+=p*k;w+=1.;}gl_FragColor=vec4(c/w,1.);}`);
+    this.pre=mat({t:T(),s:V()},`varying vec2 u;uniform sampler2D t;uniform vec2 s;void main(){vec3 c=vec3(0.);float w=0.;for(int x=0;x<2;x++)for(int y=0;y<2;y++){vec4 q=texture2D(t,u+(vec2(x,y)-.5)*s*2.);vec3 p=min(q.rgb,vec3(12.));float l=max(p.r,max(p.g,p.b));float seuil=mix(1.35,1.45,step(.5,q.a));float k=smoothstep(seuil,seuil+1.1,l)/(1.+l*.25);c+=p*k;w+=1.;}gl_FragColor=vec4(c/w,1.);}`);
     this.flou=mat({t:T(),d:V()},`varying vec2 u;uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,u).rgb*.2270;c+=(texture2D(t,u+d*1.3846).rgb+texture2D(t,u-d*1.3846).rgb)*.3162;c+=(texture2D(t,u+d*3.2308).rgb+texture2D(t,u-d*3.2308).rgb)*.0703;gl_FragColor=vec4(c,1.);}`);
     this.ao=mat({z:T(),s:V(),ip:{value:new THREE.Matrix4()},p:{value:new THREE.Matrix4()}},`varying vec2 u;uniform sampler2D z;uniform vec2 s;uniform mat4 ip,p;
       vec3 P(vec2 q){vec4 c=ip*vec4(vec3(q,texture2D(z,q).r)*2.-1.,1.);return c.xyz/c.w;}
@@ -19,7 +21,7 @@ export class Image3D{
       a*=smoothstep(0.,.16,u.y);float k=clamp(1.-a*1.05*R/14.*2.2,0.,1.);gl_FragColor=vec4(mix(k,1.,smoothstep(45.,90.,far)));}`);
     this.aof=mat({t:T(),z:T(),d:V()},`varying vec2 u;uniform sampler2D t,z;uniform vec2 d;float L(vec2 q){float c=texture2D(z,q).r;return 1./(1.0001-c);}void main(){float z0=L(u),a=0.,w=0.;for(int i=-3;i<=3;i++){vec2 q=u+d*float(i);float k=exp(-abs(L(q)-z0)/(z0*.04+.001))*(1.-abs(float(i))*.18);a+=texture2D(t,q).r*k;w+=k;}gl_FragColor=vec4(a/w);}`);
     this.ray=mat({t:T(),z:T(),c:V(),k:{value:0}},`varying vec2 u;uniform sampler2D t,z;uniform vec2 c;uniform float k;float h(vec2 q){return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715))));}void main(){vec2 d=(c-u)/26.;vec2 q=u+d*h(gl_FragCoord.xy);vec3 s=vec3(0.);float w=1.;for(int i=0;i<26;i++){vec4 p=texture2D(t,q);float m=step(.99999,texture2D(z,q).r);float r=length((q-c)*vec2(1.7,1.));s+=min(p.rgb,vec3(1.5))*m*w*smoothstep(.55,0.,r);w*=.955;q+=d;}gl_FragColor=vec4(s/26.*k,1.);}`);
-    this.fin=mat({t:T(),b0:T(),b1:T(),b2:T(),ao:T(),ry:T(),uao:{value:0},ury:{value:0},bl:{value:.7},vit:{value:0},sat:{value:1.08},s:V(),toneMappingExposure:{value:1},tp:{value:0},net:{value:.25}},`varying vec2 u;uniform sampler2D t,b0,b1,b2,ao,ry;uniform float uao,ury,bl,vit,sat,tp,net;uniform vec2 s;
+    this.fin=mat({t:T(),b0:T(),b1:T(),b2:T(),ao:T(),ry:T(),uao:{value:0},ury:{value:0},bl:{value:.7},vit:{value:0},sat:{value:1.0},s:V(),toneMappingExposure:{value:1},tp:{value:0},net:{value:.25}},`varying vec2 u;uniform sampler2D t,b0,b1,b2,ao,ry;uniform float uao,ury,bl,vit,sat,tp,net;uniform vec2 s;
       #include <tonemapping_pars_fragment>
       vec4 S(vec2 q){return texture2D(t,q);}
       void main(){vec2 c=u-.5;float r=length(c*vec2(1.25,1.));vec4 q=S(u);
@@ -27,9 +29,9 @@ export class Image3D{
       else if(net>0.){vec4 a=S(u+vec2(s.x,0.))+S(u-vec2(s.x,0.))+S(u+vec2(0.,s.y))+S(u-vec2(0.,s.y));q.rgb=max(q.rgb+clamp((q.rgb-a.rgb*.25)*net,-.12,.12),0.);}
       vec3 x=q.rgb;if(uao>0.){float a=mix(1.,texture2D(ao,u).r,uao*q.a);x*=mix(vec3(a),vec3(1.),(1.-a)*x*.35);}
       vec3 h=texture2D(b0,u).rgb*.45+texture2D(b1,u).rgb*.6+texture2D(b2,u).rgb*.8;
-      vec3 m=mix(clamp(x+h*bl*.35,0.,1.),ACESFilmicToneMapping(x+h*bl),q.a);
+      vec3 m=mix(clamp(x+h*bl*.35,0.,1.),CustomToneMapping(x+h*bl),q.a);
       if(ury>0.)m=1.-(1.-m)*(1.-clamp(texture2D(ry,u).rgb,0.,1.)*ury);
-      m=sRGBTransferOETF(vec4(m,1.)).rgb;float g=dot(m,vec3(.299,.587,.114));m=mix(vec3(g),m,sat);m=mix(m,m*m*(3.-2.*m),.13);m*=1.-smoothstep(.42,.95,r)*.24;
+      m=sRGBTransferOETF(vec4(m,1.)).rgb;float g=dot(m,vec3(.299,.587,.114));m=mix(vec3(g),m,sat);m=mix(m,m*m*(3.-2.*m),.16);m*=1.-smoothstep(.5,1.05,r)*.16;
       m+=(fract(sin(dot(gl_FragCoord.xy+tp,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(m,1.);}`);
   }
   cible(w,h,o={}){return new THREE.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),{type:THREE.HalfFloatType,depthBuffer:false,...o})}
